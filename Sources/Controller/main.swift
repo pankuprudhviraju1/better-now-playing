@@ -5,6 +5,7 @@ import Shared
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = PlayerModel()
     private let popup = NSPopover()
+    private let dismissal = PopoverDismissal()
     private var item: NSStatusItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -71,6 +72,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popup.contentViewController?.view.window?.makeKey()
     }
 
+    func popoverWillShow(_ notification: Notification) {
+        if let button = item.button { dismissal.start(for: popup, button: button) }
+    }
+
+    func popoverWillClose(_ notification: Notification) { dismissal.stop() }
+
     func popoverDidClose(_ notification: Notification) { model.visible = false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -80,7 +87,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return true
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model.stop() }
+    func applicationWillTerminate(_ notification: Notification) {
+        dismissal.stop()
+        model.stop()
+    }
 }
 
 let application = NSApplication.shared

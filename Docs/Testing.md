@@ -2,11 +2,12 @@
 
 ## Reproduce the tests
 
-Run these commands from the project root. The first two need a Swift toolchain, macOS and Node.js 18 or newer. The integration tests also require Brave Browser in /Applications, FFmpeg with libvpx, and a logged-in desktop. Leave focus alone during the window checks. The tests briefly bring their own windows forward.
+Run these commands from the project root. The first two need a Swift toolchain, macOS and Node.js 18 or newer. The popover test needs a logged-in Mac desktop. The Brave integration tests also require Brave Browser in /Applications, FFmpeg with libvpx, and a logged-in desktop. Leave focus alone during the window checks. The tests briefly bring their own windows forward.
 
 ```sh
 Scripts/test.sh
 Scripts/build.sh
+Scripts/test-popover.sh
 Scripts/integration.sh
 Scripts/integration.sh --live
 Scripts/integration.sh --private
@@ -14,6 +15,8 @@ Scripts/integration.sh --private --live
 ```
 
 **Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
+
+**Native popup.** `Scripts/test-popover.sh` opens a small AppKit window with a real popover and disables AppKit’s built-in dismissal for the test. It sends synthetic mouse events inside its own process. This checks window and screen coordinates, left and secondary presses in the menu bar area, click delivery, the icon toggle and monitor removal. The automated test cannot verify system-wide delivery from the empty menu bar. The manual check below covers that interaction.
 
 **Browser integration.** The harness compiles the production Swift model, transport, host, server and views with a separate test socket. A small test-only AppKit entry point accepts commands over pipes and inspects state. The test uses a disposable Brave profile, an extension copy with a unique native host name, and a temporary matching registration in the user’s Chrome compatibility directory. It connects through a DevTools pipe to the new process only. Neither the test controller nor the DevTools interface ships in the app. The test removes its profile and registration on normal exit.
 
@@ -31,7 +34,7 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 | Environment | Verified |
 | --- | --- |
-| Automated local checks | 34 Swift checks and 13 worker tests, including the 100-tab simulation |
+| Automated local checks | 34 Swift checks, 13 worker tests including the 100-tab simulation, and 8 native popup checks |
 | Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
 | Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
 | Private Brave windows | Both local fixtures and a live YouTube video passed the private access and playback checks above. The Music player used a fixture. |
@@ -65,6 +68,7 @@ The current DMG was built on Apple silicon. The Intel slice was verified structu
 - [ ] Put the desired player behind another tab, minimize its window, activate a non-browser app, and click the popup artwork. Verify the exact window and tab, without a new tab. Repeat with the title and artist. Move the tab and retest.
 - [ ] Repeat with many windows and duplicate titles. Test full-screen and multi-Space arrangements if used.
 - [ ] Close the selected player and then the last player. Confirm fallback or empty state. Restart Brave and the app separately. Check that stale IDs do not control unrelated tabs.
+- [ ] Open the popup and click empty space in the menu bar. Reopen it and repeat with the desktop, another app, a different menu bar item and the player icon itself. Check for a single dismissal each time. Verify the seek bar, repeat button, source menu and settings still work. Repeat on a second display if available.
 - [ ] Change macOS appearance between light and dark. Check long titles, high contrast, reduced motion, repeated popup opening, keyboard focus and VoiceOver controls.
 - [ ] Hide the icon, then reopen the running app from Spotlight to restore it. Test Open at Login across a logout and restore the original preference.
 - [ ] Check idle usage with the popup closed in Activity Monitor. Verify uninstall using a separate test account if needed.

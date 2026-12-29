@@ -10,6 +10,10 @@ HTMLMediaElement ↔ player.js ↔ MV3 service worker ↔ native host ↔ SwiftU
 
 The browser starts one helper per native port. The app owns the menu item, popover and a Unix socket. It can launch before Brave and stay open across browser restarts. No process polls the tab strip, runs an HTTP server or alters the system Now Playing controller.
 
+## Popup dismissal
+
+The app uses an [AppKit transient popover](https://developer.apple.com/documentation/appkit/nspopover/behavior-swift.enum/transient). AppKit can leave it open during menu interactions. While the popover is visible, `PopoverDismissal` adds [local and global mouse event monitors](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/MonitoringEvents/MonitoringEvents.html) for left, right and other mouse buttons. It compares each press with the popup and button in screen coordinates. A left click on the button follows the usual mouse-up toggle. The handler passes local events through and removes both monitors when the popup closes. It never saves clicks or listens for keyboard events.
+
 ## Browser side
 
 - `Extension/player.js` runs in an isolated world. It listens for playback, waiting, seeking, rate, document navigation and player replacement events. A mutation observer reads changes to the reflected `loop` attribute. The only repeat operation sets `HTMLMediaElement.loop`. The browser performs the wrap in the media pipeline, even if a background tab’s JavaScript timers are throttled.

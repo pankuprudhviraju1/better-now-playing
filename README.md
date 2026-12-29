@@ -37,6 +37,8 @@ Brave keeps this off by default. Its switch also covers Tor windows. While enabl
 
 ## Use the controller
 
+Click the play circle to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
+
 | Control | What happens |
 | --- | --- |
 | Artwork, title or artist | Restores a minimized source window, selects its tab and asks Brave to focus that window. |
@@ -72,6 +74,9 @@ open "$HOME/Applications/BetterNowPlaying.app"
 ```sh
 Scripts/build.sh
 Scripts/test.sh
+# Native popup test on a logged-in Mac.
+Scripts/test-popover.sh
+
 # Integration tests run in separate Brave and IPC sessions.
 Scripts/integration.sh
 Scripts/integration.sh --live
