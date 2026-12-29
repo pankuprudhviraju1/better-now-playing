@@ -162,6 +162,16 @@ async function handle(message) {
   }
 }
 
+// Optional shortcuts have no default keys. Never fall back to an unrelated tab.
+chrome.commands.onCommand.addListener(name => {
+  const action = name === "previous-short" ? "previous" : name === "next-short" ? "next" : null;
+  if (!action) return;
+  const players = [...sources.values()].filter(s => s.media?.shorts && s.media.inPiP);
+  if (players.length !== 1 || !players[0].media[action]) return;
+  const {id, tabId} = players[0].media;
+  handle({kind: "command", action, tabId, id, pipOnly: true, request: "shortcut"});
+});
+
 chrome.tabs.onRemoved.addListener(id => forget(id));
 chrome.tabs.onReplaced.addListener((_, oldId) => forget(oldId));
 chrome.tabs.onAttached.addListener((tabId, info) => {

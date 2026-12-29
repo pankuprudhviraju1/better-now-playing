@@ -17,7 +17,7 @@ struct PlayerView: View {
             HStack(spacing: 6) {
                 if let session = selected {
                     Image(systemName: session.media.music ? "music.note" : "play.rectangle.fill")
-                    Text(session.media.music ? "YouTube Music" : "YouTube")
+                    Text(session.media.music ? "YouTube Music" : session.media.isShort ? "YouTube Shorts" : "YouTube")
                     Text("·").foregroundStyle(.tertiary)
                     Text("Brave")
                     if session.media.isPrivate {
@@ -73,6 +73,7 @@ struct PlayerView: View {
             if model.login == .requiresApproval {
                 Button("Approve in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
             }
+            Toggle("Show Shorts Arrows in PiP", isOn: $model.showShortsControls)
             Button("Hide Menu Bar Icon…") { confirmHide = true }
             Divider()
             Button("Private Window Setup…") { privateSetup = true }
@@ -159,12 +160,12 @@ struct PlayerView: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .frame(width: 36).help("Choose a tab").accessibilityLabel("Choose a tab")
             Spacer()
-            control("backward.fill", "Previous", 23, .previous, session).disabled(!media.previous)
+            control(media.isShort ? "arrow.up" : "backward.fill", media.isShort ? "Previous Short" : "Previous", 23, .previous, session).disabled(!media.previous)
             Spacer()
             control(media.playing ? "pause.fill" : "play.fill", media.playing ? "Pause" : "Play", 32,
                     media.playing ? .pause : .play, session)
             Spacer()
-            control("forward.fill", "Next", 23, .next, session).disabled(!media.next)
+            control(media.isShort ? "arrow.down" : "forward.fill", media.isShort ? "Next Short" : "Next", 23, .next, session).disabled(!media.next)
             Spacer()
             Button {
                 model.send(.loop, session: session, value: media.loop ? 0 : 1)

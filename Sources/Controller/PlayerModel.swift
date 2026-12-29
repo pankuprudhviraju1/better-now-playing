@@ -19,6 +19,15 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    @Published var showShortsControls = !UserDefaults.standard.bool(forKey: "hideShortsControls") {
+        didSet { UserDefaults.standard.set(!showShortsControls, forKey: "hideShortsControls") }
+    }
+
+    func browserPID(for peer: UUID) -> pid_t? {
+        guard let app = browsers[peer], !app.isTerminated else { return nil }
+        return app.processIdentifier
+    }
+
     private var pending = [String: (peer: UUID, command: Command)]()
     private var browsers = [UUID: NSRunningApplication]()
     private var dismiss: DispatchWorkItem?
@@ -94,12 +103,12 @@ final class PlayerModel: ObservableObject {
         }
     }
 
-    func send(_ action: Action, session: Session, value: Double? = nil) {
+    func send(_ action: Action, session: Session, value: Double? = nil, pipOnly: Bool = false) {
         guard library.sessions.contains(where: { $0.id == session.id }) else {
             alert("The source changed. Try again.")
             return
         }
-        let command = Command(action, for: session.media, value: value)
+        let command = Command(action, for: session.media, value: value, pipOnly: pipOnly)
         guard let data = try? JSONEncoder().encode(command) else { return }
         pending[command.request] = (session.peer, command)
         server.send(data, peer: session.peer)

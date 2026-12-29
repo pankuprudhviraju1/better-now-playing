@@ -11,9 +11,28 @@
   let port, media, loopObserver, artwork, track, token, lastState;
   let activity = 0, lastTime = 0, attempts = 0;
   let waiting = false, suspended = false, queued = false;
-  let retryTimer, metadataTimer;
+  let retryTimer, metadataTimer, pipWindow;
+  let lastShortStep = -Infinity;
+
+  const onShorts = () => !music && /^\/shorts\/[^/]+/.test(location.pathname);
+
+  function shortButton(name) {
+    const direction = name === "previous" ? "up" : "down";
+    const button = query("#navigation-button-" + direction + " button");
+    if (!button || button.disabled || button.getAttribute("aria-disabled") === "true" ||
+        button.closest("[hidden], [inert], [aria-hidden=true]") || !button.getClientRects().length ||
+        getComputedStyle(button).visibility !== "visible") return null;
+    return button;
+  }
 
   function findPlayer() {
+    // Shorts preloads other videos. The PiP element owns the floating controls.
+    if (onShorts()) {
+      const pip = document.pictureInPictureElement;
+      if (pip instanceof HTMLVideoElement) return pip;
+      const current = query("#shorts-player video, ytd-reel-video-renderer[is-active] video");
+      if (current) return current;
+    }
     const list = [...document.querySelectorAll(
       "#movie_player video, ytmusic-player video, #player video.html5-main-video, " +
       "ytd-reel-video-renderer[is-active] video, ytmusic-player audio, video.html5-main-video"
@@ -24,6 +43,7 @@
   }
 
   function transportButton(name) {
+    if (onShorts()) return shortButton(name);
     const selector = music ? "ytmusic-player-bar ." + name + "-button" :
       ".ytp-" + (name === "previous" ? "prev" : name) + "-button";
     const button = music ? query(selector) : media?.closest(".html5-video-player")?.querySelector(selector);
@@ -38,7 +58,7 @@
       query("ytd-watch-metadata #owner #channel-name a, #upload-info #channel-name a, .ytp-title-channel-name a, ytm-slim-owner-renderer .slim-owner-channel-name");
     const heading = music ? query("ytmusic-player-bar .title") :
       query("ytd-watch-metadata h1 yt-formatted-string, #above-the-fold h1, .ytp-title-link, ytm-slim-video-metadata-section-renderer h1");
-    const title = text(heading) || session?.title || document.title.replace(/^(\(\d+\) )?/, "").replace(/ - YouTube( Music)?$/, "");
+    const title = (!onShorts() && (text(heading) || session?.title)) || document.title.replace(/^(\(\d+\) )?/, "").replace(/ - YouTube( Music)?$/, "");
     return {
       title: title.trim().slice(0, 500) || (music ? "YouTube Music" : "YouTube"),
       artist: (text(channel) || session?.artist || "").trim().slice(0, 500)
@@ -109,6 +129,17 @@
         loopObserver.observe(media, {attributes: true, attributeFilter: ["loop"]});
       }
     }
+    const shorts = onShorts();
+    const inPiP = !!media && document.pictureInPictureElement === media;
+    // YouTube empties and refills the same PiP video during a feed change.
+    // Keep the controls stationary but disabled until the new metadata arrives.
+    if (shorts && inPiP && media.readyState < 1 && !media.error && lastState?.inPiP) {
+      if (lastState.previous || lastState.next) {
+        lastState = {...lastState, previous: false, next: false, advancing: false};
+        post({kind: "state", token, state: lastState});
+      }
+      return;
+    }
     if (!media || media.readyState < 1 || media.error || media.closest(".ad-showing, .ad-interrupting")) {
       if (port && (lastState || changed)) post({kind: "empty"});
       reset();
@@ -127,7 +158,9 @@
     const playing = !media.paused && !media.ended;
     if (playing && !lastState?.playing) activity = Date.now();
     const state = {
-      music, title, artist, playing, loop: media.loop,
+      music, title, artist, playing, loop: media.loop, shorts, inPiP,
+      pipWidth: inPiP ? pipWindow?.width || 0 : 0,
+      pipHeight: inPiP ? pipWindow?.height || 0 : 0,
       advancing: !waiting && !media.seeking && media.readyState >= 3,
       duration: Number.isFinite(media.duration) ? Math.max(0, media.duration) : 0,
       position: Math.max(0, media.currentTime || 0), rate: Math.max(0, media.playbackRate),
@@ -169,8 +202,13 @@
           break;
         case "previous":
         case "next": {
+          if (message.pipOnly && (!onShorts() || document.pictureInPictureElement !== media)) {
+            throw new Error("The Short is no longer in Picture in Picture.");
+          }
+          if (onShorts() && (media.readyState < 1 || performance.now() - lastShortStep < 450)) break;
           const button = transportButton(message.action);
           if (!button) throw new Error("This player has no " + message.action + " button.");
+          if (onShorts()) lastShortStep = performance.now();
           button.click();
           break;
         }
@@ -186,6 +224,17 @@
     queued = true;
     queueMicrotask(() => { queued = false; report(); });
   }
+  document.addEventListener("enterpictureinpicture", event => {
+    pipWindow?.removeEventListener("resize", schedule);
+    pipWindow = event.pictureInPictureWindow;
+    pipWindow?.addEventListener("resize", schedule);
+    schedule();
+  }, true);
+  document.addEventListener("leavepictureinpicture", () => {
+    pipWindow?.removeEventListener("resize", schedule);
+    pipWindow = null;
+    schedule();
+  }, true);
   for (const name of ["play", "playing", "pause", "ended", "waiting", "canplay", "emptied",
     "loadedmetadata", "loadeddata", "durationchange", "ratechange", "seeking", "seeked", "error", "timeupdate"]) {
     document.addEventListener(name, event => {
@@ -210,6 +259,9 @@
   }
   const observer = new MutationObserver(records => {
     if (media && !media.isConnected) return schedule();
+    if (onShorts() && records.some(r => r.target.closest?.("#navigation-button-up, #navigation-button-down"))) {
+      return schedule();
+    }
     for (const record of records) {
       if (record.target.closest?.("title, ytd-watch-metadata h1, ytmusic-player-bar .title, ytmusic-player-bar .byline") ||
         (!media && [...record.addedNodes].some(n => n.nodeType === 1 && (n.matches("video,audio") || n.querySelector("video,audio"))))) {

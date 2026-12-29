@@ -19,6 +19,12 @@ Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
 4. Play a video on YouTube. Click the menu bar play circle to see the
    controls. Click Repeat to loop, or the artwork to return to the tab.
 
+YouTube Shorts
+Open a Short in Brave’s Picture in Picture. Press ↑ for the previous Short
+or ↓ for the next one. Use … → Show Shorts Arrows in PiP to hide them.
+After an update, reload BetterNowPlaying at brave://extensions/ to load
+the new extension. Optional keys can be set at brave://extensions/shortcuts.
+
 Optional private playback
 In brave://extensions/ open BetterNowPlaying → Details → Allow in Private.
 Return to the player. This setting also covers Tor windows. Private titles

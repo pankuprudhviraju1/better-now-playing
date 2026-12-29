@@ -12,6 +12,9 @@ Scripts/integration.sh
 Scripts/integration.sh --live
 Scripts/integration.sh --private
 Scripts/integration.sh --private --live
+Scripts/integration.sh --shorts
+Scripts/integration.sh --shorts --live
+Scripts/integration.sh --shorts --private
 ```
 
 **Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
@@ -24,9 +27,11 @@ The default run serves silent, locally generated WebM fixtures through request i
 
 **Private windows.** The `--private` run opens a private window in the disposable profile. It enables Developer mode there for the unpacked test extension. It checks that the player stays hidden before opt-in, then uses Brave’s **Allow in Private** switch. The test exercises discovery without a video reload, the private flag, playback commands, tab focus, revocation, re-enabling and closure. With local fixtures it also verifies the regular player stays independent and checks a new private YouTube Music player. Add `--live` for the public YouTube video in a private window.
 
+**Shorts PiP.** With `--shorts`, the test enters Brave video Picture in Picture, puts another tab in front (another application for the live test) and sends presses through the two native buttons using AppKit’s `performClick`. It checks the feed URL and media identity, playing state, PiP window ID, absence of PiP exits, unchanged foreground process and cleanup. The local fixture also checks regular PiP, reopening PiP and closing the Shorts tab. Add `--private` to use a temporary private window. Add `--live` to start from a public Veritasium Short in the muted disposable profile. The second Short is chosen by YouTube. The controller renders just the arrows to `.build/Integration/arrows.png`. Layout assertions cover both screen edges and simulated secondary display coordinates.
+
 **Live YouTube.** The optional `--live` run opens the public video “Me at the zoo” with browser audio muted. It starts playback with an initial browser gesture, sends commands through the native model, and reads the actual video state. The other tabs are blank. The run can fail because of connectivity, consent screens, ads or regional restrictions. It does not sign in or change an existing profile.
 
-Each integration run renders both SwiftUI appearances under `.build/Integration/popup-light.png` and `popup-dark.png`. These are test outputs. Inspect their layout visually. Close a remaining test browser only if you interrupted the run. Remove only leftover native manifest files matching `org.betternowplaying.bridge.test<PID>.json` after confirming that they reference this project’s test helper.
+The standard and private playback tests render both SwiftUI appearances under `.build/Integration/popup-light.png` and `popup-dark.png`. These are test outputs. Inspect their layout visually. Close a remaining test browser only if you interrupted the run. Remove only leftover native manifest files matching `org.betternowplaying.bridge.test<PID>.json` after confirming that they reference this project’s test helper.
 
 ## Coverage on the development Mac
 
@@ -34,9 +39,10 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 | Environment | Verified |
 | --- | --- |
-| Automated local checks | 34 Swift checks, 13 worker tests including the 100-tab simulation, and 8 native popup checks |
+| Automated local checks | 40 Swift checks, 14 worker tests including the 100-tab simulation, and 8 native popup checks |
 | Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
 | Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
+| Shorts in Brave video PiP | Local fixture and live feed, both directions, same native PiP window, foreground process unchanged, disabled and hidden states and native button rendering |
 | Private Brave windows | Both local fixtures and a live YouTube video passed the private access and playback checks above. The Music player used a fixture. |
 | Installed app and extension | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
 | Packaging | Local signature verification, install and uninstall under a temporary home directory, and per-user installation |
@@ -69,6 +75,8 @@ The current DMG was built on Apple silicon. The Intel slice was verified structu
 - [ ] Repeat with many windows and duplicate titles. Test full-screen and multi-Space arrangements if used.
 - [ ] Close the selected player and then the last player. Confirm fallback or empty state. Restart Brave and the app separately. Check that stale IDs do not control unrelated tabs.
 - [ ] Open the popup and click empty space in the menu bar. Reopen it and repeat with the desktop, another app, a different menu bar item and the player icon itself. Check for a single dismissal each time. Verify the seek bar, repeat button, source menu and settings still work. Repeat on a second display if available.
+- [ ] Open a Short in Brave video PiP, place a text cursor in another app, and press **↓** and **↑**. Verify typing continues in the same app, both 10-second controls still work and the same PiP window stays open. Drag PiP between screen edges and displays, resize it and test in full screen.
+- [ ] Toggle **Show Shorts Arrows in PiP**. Assign shortcuts if desired, check them while another application is active and verify they leave regular videos alone.
 - [ ] Change macOS appearance between light and dark. Check long titles, high contrast, reduced motion, repeated popup opening, keyboard focus and VoiceOver controls.
 - [ ] Hide the icon, then reopen the running app from Spotlight to restore it. Test Open at Login across a logout and restore the original preference.
 - [ ] Check idle usage with the popup closed in Activity Monitor. Verify uninstall using a separate test account if needed.

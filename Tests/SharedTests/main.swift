@@ -12,10 +12,12 @@ func check(_ value: Bool, _ name: String) {
 func event(_ raw: String) throws -> Event {
     try JSONDecoder().decode(Event.self, from: Data(raw.utf8))
 }
-func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double, incognito: Bool? = nil) throws -> Event {
+func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double, incognito: Bool? = nil, shorts: Bool? = nil, pip: Bool? = nil) throws -> Event {
     let privacy = incognito.map { "\"incognito\":\($0)," } ?? ""
+    let short = shorts.map { "\"shorts\":\($0)," } ?? ""
+    let floating = pip.map { "\"inPiP\":\($0)," } ?? ""
     return try event("""
-    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,\(privacy)
+    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,\(privacy)\(short)\(floating)
     "title":"A 🎬","artist":"Test","playing":\(active),"advancing":true,"duration":30,"position":10,
     "loop":false,"previous":false,"next":true,"rate":1.5,"activity":\(time)}}
     """)
@@ -54,6 +56,22 @@ library.apply(try event(#"{"v":1,"kind":"remove","id":"private"}"#), peer: peer)
 check(library.pinned == nil && library.sessions.count == 1 && library.selected?.media.id == "regular",
       "closing a private player clears its pin and restores the regular player")
 library.disconnect(peer)
+library.apply(try update("watch", 11, true, 2, shorts: false, pip: true), peer: peer)
+library.pin(library.selected?.id)
+library.apply(try update("short", 12, true, 3, shorts: true, pip: false), peer: peer)
+check(library.floatingShort == nil, "regular PiP and inline Shorts never show floating arrows")
+library.apply(try update("short", 12, true, 4, shorts: true, pip: true), peer: peer)
+check(library.selected?.media.id == "watch" && library.floatingShort?.media.id == "short", "PiP is independent of a pinned tab")
+let step = try JSONEncoder().encode(Command(.next, for: library.floatingShort!.media, pipOnly: true))
+let arrow = try JSONSerialization.jsonObject(with: step) as! [String: Any]
+check(arrow["pipOnly"] as? Bool == true && arrow["tabId"] as? Int == 12, "arrow is restricted to its original PiP source")
+library.apply(try update("another", 12, true, 5, shorts: true, pip: true), peer: other)
+check(library.floatingShort == nil, "ambiguous PiP sources cannot receive arrow presses")
+library.disconnect(other)
+library.apply(try update("new", 12, false, 6, incognito: true, shorts: true, pip: true), peer: peer)
+check(library.floatingShort?.media.id == "new", "paused private Short is still navigable after a track change")
+library.disconnect(peer)
+check(library.floatingShort == nil, "disconnect clears PiP source")
 let encoded = try JSONEncoder().encode(Command(.loop, for: original.media, value: 1))
 let command = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
 check(command["tabId"] as? Int == 7 && command["windowId"] as? Int == 12 &&

@@ -114,6 +114,29 @@ function fixture(params, session) {
     '<button class="ytp-prev-button" onclick="document.title=\'Previous\'">Previous</button>' +
     '<button class="ytp-next-button" onclick="document.title=\'Next\'">Next</button></div>' +
     '<div id="upload-info"><div id="channel-name"><a>Local test pattern</a></div></div>';
+  if (params.request.url.startsWith("https://www.youtube.com/shorts/")) {
+    html = `<!doctype html><title>First Short - YouTube</title>
+      <div id="shorts-player" class="html5-video-player">
+        <video muted autoplay loop class="html5-main-video" src="data:video/webm;base64,${clip}"></video>
+      </div>
+      <div id="navigation-button-up" style="visibility:hidden"><button>Previous video</button></div>
+      <div id="navigation-button-down"><button>Next video</button></div>
+      <script>
+        const video = document.querySelector('video');
+        const up = document.querySelector('#navigation-button-up');
+        const down = document.querySelector('#navigation-button-down');
+        function change(next) {
+          video.currentTime = 0;
+          history.pushState({}, "", next ? "/shorts/two" : "/shorts/one");
+          document.title = (next ? "Second" : "First") + " Short - YouTube";
+          up.style.visibility = next ? "visible" : "hidden";
+          down.style.visibility = next ? "hidden" : "visible";
+          document.dispatchEvent(new Event("yt-navigate-finish"));
+        }
+        up.onclick = () => change(false);
+        down.onclick = () => change(true);
+      </script>`;
+  }
   if (params.request.url.startsWith("https://music.")) {
     html += `<ytmusic-player-bar><span class="title">Music fixture</span>
       <span class="byline"><a>Local artist</a></span>
@@ -165,11 +188,11 @@ async function privatePlayback() {
   // An unpacked extension must survive Brave reloading it on permission changes.
   const devMode = "document.querySelector('extensions-manager').shadowRoot.querySelector('extensions-toolbar').shadowRoot.querySelector('#devMode')";
   if (!await evaluate(sessionId, devMode + ".checked")) await clickSetting(devMode);
-  const switchAccess = async enabled => {
+  const switchAccess = async (enabled, returnTo) => {
     await clickSetting(toggle);
     await until("Brave private access " + (enabled ? "enabled" : "disabled"), async () =>
       await evaluate(sessionId, toggle + "?.checked") === enabled);
-    await cdp("Target.activateTarget", {targetId:tab.targetId});
+    await cdp("Target.activateTarget", {targetId:returnTo});
   };
   async function newPrivateTab() {
     const {targetInfos} = await cdp("Target.getTargets");
@@ -185,6 +208,11 @@ async function privatePlayback() {
     return tab.targetId;
   }
 
+  if (process.argv.includes("--shorts")) {
+    const privateTarget = await newPrivateTab();
+    await switchAccess(true,privateTarget);
+    return shortsPlayback(privateTarget);
+  }
   const regular = live ? null : await page("Regular");
   if (regular) await until("regular playback before opt-in", s => s.sessions.length === 1 && !s.sessions[0].incognito);
   const tab = await page(live ? "jNQXAC9IVRw" : "Private", false, false, await newPrivateTab());
@@ -192,7 +220,7 @@ async function privatePlayback() {
   await wait(500);
   assert.equal((await ask()).sessions.length, regular ? 1 : 0);
   console.log("PASS no private player before opt-in");
-  await switchAccess(true);
+  await switchAccess(true,tab.targetId);
   const ready = await until("already-open private player identified without navigation", s => s.connected &&
     s.sessions.length === (regular ? 2 : 1) && s.sessions.filter(t => t.incognito && t.duration > 0).length === 1);
   const index = ready.sessions.findIndex(t => t.incognito);
@@ -214,9 +242,9 @@ async function privatePlayback() {
   await ask("focus " + index);
   await until("focus returns to the private tab", async s => s.focused && await evaluate(tab.sessionId,"document.hasFocus()"));
   const onlyRegular = s => s.connected && s.sessions.length === (regular ? 1 : 0) && s.sessions.every(t => !t.incognito);
-  await switchAccess(false);
+  await switchAccess(false,tab.targetId);
   await until("revoking access removes private playback", onlyRegular);
-  await switchAccess(true);
+  await switchAccess(true,tab.targetId);
   await until("private playback recovers on re-enabling access", s => s.sessions.some(t => t.incognito));
   await cdp("Target.closeTarget", {targetId:tab.targetId});
   await until("closing the private window clears the player", onlyRegular);
@@ -227,10 +255,93 @@ async function privatePlayback() {
     await until("regular player remains after private Music window closes", onlyRegular);
   }
 }
+// Only the initial PiP request uses a gesture. Every navigation is a press on
+// the actual NSButton in the test controller, never a DevTools click on YouTube.
+async function shortsPlayback(existingTarget) {
+  const targetId = existingTarget || (await cdp("Target.createTarget", {url:"about:blank"})).targetId;
+  const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
+  const ev = expression => evaluate(sessionId,expression);
+  const base = "https://www.youtube.com/";
+  if (!live) await cdp("Fetch.enable", {patterns:[{urlPattern:base + "*"}]},sessionId);
+  const initial = live ? "QazQbr7aFWo" : "one";
+  await cdp("Page.navigate", {url:base + "shorts/" + initial},sessionId);
+  const visible = s => s.pipWindow && s.arrows.every(a => a.visible && !a.key);
+  const hidden = s => !s.pipWindow && s.arrows.every(a => !a.visible);
+  const short = s => s.sessions.find(v => v.shorts);
+  await until("Shorts detected without an overlay before PiP",s => short(s)?.duration > 0 && hidden(s),25000);
+  assert.equal(short(await ask()).incognito,privateTest);
+  const first = await ev("location.pathname");
+  if (!live) {
+    const normal = await page("Regular");
+    await until("regular video ready", s => s.sessions.some(v => !v.shorts && v.duration > 0));
+    const request = await cdp("Runtime.evaluate", {userGesture:true, awaitPromise:true,
+      expression:'document.querySelector("video").requestPictureInPicture()'},normal.sessionId);
+    if (request.exceptionDetails) throw Error(request.exceptionDetails.exception?.description);
+    await until("regular PiP never triggers Shorts arrows", s => hidden(s) && s.sessions.some(v => v.pip && !v.shorts));
+    await evaluate(normal.sessionId,"document.exitPictureInPicture()");
+    await cdp("Target.activateTarget",{targetId});
+  }
+  const start = await cdp("Runtime.evaluate", {userGesture:true, awaitPromise:true, expression:`(async()=>{
+    const v = window.testVideo = document.querySelector('#shorts-player video') ||
+      [...document.querySelectorAll('video')].find(v=>v.readyState>=1);
+    v.muted = true;
+    await v.play();
+    window.exits = 0;
+    v.addEventListener("leavepictureinpicture",()=>window.exits++);
+    window.testPiP = await v.requestPictureInPicture();
+  })()`},sessionId);
+  if (start.exceptionDetails) throw Error(start.exceptionDetails.exception?.description);
+  const ready = await until("two nonactivating arrows beside Brave PiP",s =>
+    short(s)?.pip && visible(s) && s.arrows[1].enabled,15000);
+  assert.ok(short(ready).pipWidth > 0 && short(ready).pipHeight > 0);
+  if (!live) assert.equal(ready.arrows[0].enabled,false);
+  assert.equal(ready.arrows[0].x,ready.arrows[1].x);
+  assert.equal(ready.arrows[0].y-ready.arrows[1].y,72);
+  await cdp("Target.createTarget",{url:"about:blank"});
+  if (live) {
+    await ask("activate");
+    await wait(500);
+    if (!(await ask()).otherApp) {
+      const finder = spawn("/usr/bin/open",["-a","Finder",path.resolve("dist")]);
+      await once(finder,"exit");
+    }
+    await until("another app is in front of the Shorts tab",async s => s.otherApp && await ev('!document.hasFocus()'));
+  } else {
+    await until("Shorts remain in PiP behind another tab",async s => visible(s) && await ev('!document.hasFocus()'));
+  }
+  const front = (await ask()).front;
+  const playing = () => ev('document.pictureInPictureElement === testVideo && exits === 0 && !testVideo.paused && testVideo.currentTime > 0.2');
+  const remainsOpen = s => visible(s) && s.pipWindow === ready.pipWindow && short(s)?.pip && short(s).tab === short(ready).tab;
+  await ask("arrowDown");
+  const second = await until("down advances playback in the same PiP window",async s =>
+    remainsOpen(s) && short(s).id !== short(ready).id && s.arrows[0].enabled &&
+    (await ev("location.pathname")) !== first && await playing(),15000);
+  assert.ok(second.front === front && !await ev("document.hasFocus()"));
+  await ask("renderArrows");
+  await wait(550);
+  await ask("arrowUp");
+  const back = await until("up returns to the first Short without leaving PiP",async s =>
+    remainsOpen(s) && short(s).id !== short(second).id && (await ev("location.pathname")) === first &&
+    await playing(),15000);
+  assert.ok(back.front === front && !await ev("document.hasFocus()"));
+  console.log("PASS foreground app unchanged after both presses");
+  assert.equal(await ev("exits"),0);
+  await ev("document.exitPictureInPicture()");
+  await until("exiting PiP removes both arrows",s => hidden(s) && !short(s)?.pip);
+  if (!live) {
+    await cdp("Target.activateTarget",{targetId});
+    await cdp("Runtime.evaluate",{userGesture:true,awaitPromise:true,expression:"testVideo.requestPictureInPicture()"},sessionId);
+    await until("re-entering PiP restores the arrows",visible);
+    await cdp("Target.closeTarget",{targetId});
+    await until("closing the Shorts tab removes both arrows",s => hidden(s) && !short(s));
+  }
+}
+
 async function run() {
   startApp();
   await startBrowser();
   if (privateTest) return privatePlayback();
+  if (process.argv.includes("--shorts")) return shortsPlayback();
   const a = await page(live ? "jNQXAC9IVRw" : "First");
   try {
     await until("media detection", s => s.sessions.length && s.sessions[0].duration > 0, live ? 25000 : 9000);

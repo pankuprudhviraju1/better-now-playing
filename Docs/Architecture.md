@@ -23,6 +23,14 @@ The app uses an [AppKit transient popover](https://developer.apple.com/documenta
 - `Extension/worker.js` gets tab, window and document IDs from the browser’s port sender. One tab owns one live player port. The worker keys commands by document ID and a random per-track token. The page’s video key stays in the content script. Removing or replacing a tab drops its source. A late disconnect from an older port cannot erase a new owner.
 - An active [native messaging connection](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle) keeps the worker alive. Lost native connections retry with backoff. A one-shot alarm survives suspension when no host is available. On worker loss the page ports reconnect and republish. Browser startup creates a fresh native connection.
 
+## Shorts navigation
+
+The content script checks the Shorts route and uses the browser’s PiP video ahead of any preloaded players. It listens for entry, exit and resize events, and reads the availability of YouTube’s up and down buttons. A Short can reuse the same video element while the feed loads new media. The arrows temporarily disable during this transition. Arrow commands carry a `pipOnly` flag so a delayed click cannot advance a player after PiP has closed. Optional unbound Brave commands follow the same checks.
+
+The controller finds a single floating Short independently of the pinned menu selection. Two nonactivating AppKit panels host 56-point buttons separated by 16 points. Each targets the owning tab and document. The controller locates the floating window by Brave process ID, window level and PiP dimensions where available. It uses window bounds without capturing screen pixels or reading window titles. If several candidates cannot be distinguished it hides the arrows.
+
+Brave reports PiP size changes but no desktop coordinates. Only while the arrows are enabled for an active PiP Short, the controller checks the matched window’s geometry about every 300 ms, or every 50 ms during a mouse press. It stops on exit, tab closure, disconnection or disabling the setting. The extension never polls the tab strip.
+
 ## Exact tab routing
 
 A focus command is routed to the original profile’s native connection. The worker verifies the document and token, then calls [tabs.get](https://developer.chrome.com/docs/extensions/reference/api/tabs) for the selected tab’s current window ID. The original window ID is included for context and may be stale after a drag. The worker restores only a minimized window, selects the tab with `tabs.update`, requests focus with [windows.update](https://developer.chrome.com/docs/extensions/reference/api/windows), and verifies the current tab and window. It retries once if the tab moved. It never creates a replacement tab or looks up a title or tab index.
@@ -38,10 +46,10 @@ The [Chromium Native Messaging protocol](https://developer.chrome.com/docs/exten
 | Host → app | `browser` | Local parent PID for activation assistance |
 | App → worker | `sync` | Request a new handshake and current snapshots |
 | Worker → app | `hello` | Ready, including when no media exists |
-| Worker → app | `update` | Current media ID, tab/window IDs, optional incognito flag, title, artist, service, transport capabilities, loop state, timing, rate and activity |
+| Worker → app | `update` | Current media ID, tab/window IDs, optional incognito, Shorts and PiP flags, PiP dimensions, title, artist, service, transport capabilities, loop state, timing, rate and activity |
 | Worker → app | `artwork` | Matching media ID and base64 JPEG, below 128,000 characters |
 | Worker → app | `remove` | Invalidate just this media ID |
-| App → worker | `command` | Request UUID, action, media ID, tab ID, window ID and optional numeric value |
+| App → worker | `command` | Request UUID, action, media ID, tab ID, window ID, optional numeric value and optional PiP restriction |
 | Worker → app | `result` | Matching request UUID with optional human-readable error |
 
 Actions are `play`, `pause`, `previous`, `next`, `seek` (seconds), `loop` (0 or 1), and `focus`. Explicit loop values make retries idempotent. Page updates determine displayed state. Commands expire in the UI after five seconds.

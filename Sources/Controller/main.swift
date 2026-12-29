@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = PlayerModel()
     private let popup = NSPopover()
     private let dismissal = PopoverDismissal()
+    private var shorts: ShortsControls?
     private var item: NSStatusItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -19,6 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             NSApp.terminate(nil)
             return
         }
+        shorts = ShortsControls(model: model)
         model.start()
         var needsSetup = false
         if model.bridgeIssue == nil {

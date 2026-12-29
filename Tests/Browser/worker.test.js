@@ -25,6 +25,7 @@ function fixture({tabs = [], allowPrivate = false} = {}) {
   const chrome = {
     runtime: {id:"extension",connectNative(name) {assert.equal(name,host.name);return native;},
       onConnect:event(),onInstalled:event(),onStartup:event(),getManifest:() => manifest},
+    commands: {onCommand:event()},
     extension: {async isAllowedIncognitoAccess() {return allowPrivate;}},
     scripting: {async executeScript({target,files}) {injected.push([target.tabId,files[0]]);}},
     tabs: {onRemoved:event(),onAttached:event(),onReplaced:event(),
@@ -166,4 +167,30 @@ test("native disconnect alarm reopens the port and syncs snapshots", () => {
   replacement.onMessage.fire({kind:"sync", v:1});
   assert.deepEqual(replacement.log.map(m => m.kind),["hello","update"]);
   assert.equal(replacement.log[1].media.tabId,107);
+});
+
+
+test("Shorts shortcuts only route to one eligible PiP document", () => {
+  const {chrome,open,target} = fixture();
+  const normal = open();
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(normal.log.length,0);
+  target.id = 108;
+  const pip = open("short","https://www.youtube.com/shorts/one");
+  pip.onMessage.fire({kind:"state",token:"a",state:{shorts:true,inPiP:true,previous:false,next:true}});
+  chrome.commands.onCommand.fire("previous-short");
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(pip.log.length,1);
+  assert.equal(pip.log[0].action,"next");
+  assert.equal(pip.log[0].pipOnly,true);
+  assert.equal(pip.log[0].token,"a");
+  normal.onMessage.fire({kind:"state",token:"b",state:{shorts:true,inPiP:true,next:true}});
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(pip.log.length,1);
+  assert.equal(normal.log.length,0);
+  pip.disconnect();
+  normal.onMessage.fire({kind:"state",token:"c",state:{shorts:true,inPiP:false,next:true}});
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(normal.log.length,0);
+  for (const shortcut of Object.values(manifest.commands)) assert.equal(shortcut.suggested_key,undefined);
 });

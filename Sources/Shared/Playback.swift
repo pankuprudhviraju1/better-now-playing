@@ -13,13 +13,15 @@ public struct Command: Encodable {
     public let tabId: Int
     public let windowId: Int
     public let value: Double?
+    public let pipOnly: Bool?
 
-    public init(_ action: Action, for media: Media, value: Double? = nil) {
+    public init(_ action: Action, for media: Media, value: Double? = nil, pipOnly: Bool = false) {
         self.action = action
         id = media.id
         tabId = media.tabId
         windowId = media.windowId
         self.value = value
+        self.pipOnly = pipOnly ? true : nil
     }
 }
 
@@ -40,6 +42,12 @@ public struct Media: Decodable {
     public let tabId: Int
     public let windowId: Int
     public let music: Bool
+    public let shorts: Bool?
+    public let inPiP: Bool?
+    public let pipWidth: Int?
+    public let pipHeight: Int?
+    public var isShort: Bool { shorts == true && !music }
+    public var isFloatingShort: Bool { isShort && inPiP == true }
     // Older extensions omit this field and only support regular windows.
     public let incognito: Bool?
     public var isPrivate: Bool { incognito == true }
@@ -82,6 +90,16 @@ public struct Library {
     public private(set) var sessions = [Session]()
     public private(set) var pinned: String?
     public init() {}
+
+    // The PiP window is independent of the tab pinned in the menu bar.
+    public var floatingShort: Session? {
+        var candidate: Session?
+        for session in sessions where session.media.isFloatingShort {
+            guard candidate == nil else { return nil }
+            candidate = session
+        }
+        return candidate
+    }
 
     public var selected: Session? {
         if let pinned, let match = sessions.first(where: { $0.id == pinned }) { return match }

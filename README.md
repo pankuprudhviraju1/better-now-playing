@@ -35,6 +35,14 @@ In the same Brave profile, open `brave://extensions/` → **BetterNowPlaying** �
 
 Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube and YouTube Music players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. BetterNowPlaying keeps no viewing history.
 
+## YouTube Shorts in Picture in Picture
+
+Play a Short in Brave and open its video in **Picture in Picture** (PiP). Two round buttons appear beside the floating video. **↑** goes to the previous Short and **↓** advances to the next one. You can keep typing in your other app. The arrows move to the left when there is no room on the right, dim when YouTube has no video in that direction and disappear when you leave Shorts PiP.
+
+- Turn the floating controls on or off with **… → Show Shorts Arrows in PiP**. The menu bar player also shows up and down arrows for the selected Short.
+- Optionally assign shortcuts under BetterNowPlaying at `brave://extensions/shortcuts`. Choose **Global** if offered to use them outside Brave. No keys are assigned by default.
+- **Upgrading** from an earlier version requires reloading BetterNowPlaying at `brave://extensions/` after launching the updated app. Check for extension version **1.1.0**.
+
 ## Use the controller
 
 Click the play circle to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
@@ -82,6 +90,9 @@ Scripts/integration.sh
 Scripts/integration.sh --live
 Scripts/integration.sh --private
 Scripts/integration.sh --private --live
+Scripts/integration.sh --shorts
+Scripts/integration.sh --shorts --live
+Scripts/integration.sh --shorts --private
 ```
 
 The test suite uses Node.js 18+ and Swift. Integration checks additionally use FFmpeg and a graphical Mac with Brave. The live run opens a public YouTube video in a muted, temporary profile. See the [testing guide](Docs/Testing.md) for exact scope, limitations and the manual checklist.

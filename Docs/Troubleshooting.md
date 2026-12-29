@@ -41,6 +41,12 @@ The connection is working. Start a video in a regular Brave tab on www.youtube.c
 
 To stop showing private players, turn off **Allow in Private**. BetterNowPlaying does not save a history of closed players.
 
+## Shorts arrows are missing
+
+Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.1.0 or newer at `brave://extensions/`. After replacing the app, launch it and reload the extension. In a private window, also check **Allow in Private**.
+
+A dim arrow indicates YouTube has no available action in that direction. For instance, the first Short can have no previous video. Close competing PiP windows if the controller cannot identify the source. If the browser or site changes its player implementation, check the menu bar player and re-enter video PiP. Shortcuts are optional and require manual assignment at `brave://extensions/shortcuts`.
+
 ## The wrong source is displayed
 
 The stack menu lists open players, including paused ones. Choose the desired entry to pin it. The two numbers are window ID and tab ID, which distinguish identical titles. Choose **Automatic** to follow the most recently started player again. A browser restart creates new IDs and clears pins. A closed tab will never be reopened to satisfy a stale click.
