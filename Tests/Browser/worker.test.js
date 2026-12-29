@@ -52,9 +52,21 @@ function fixture({tabs = [], allowPrivate = false} = {}) {
   return {chrome,native,calls,target,open,sync,send,injected};
 }
 
+test("LionPlay includes each declared toolbar icon at its native size", () => {
+  assert.equal(manifest.name,"LionPlay");
+  for (const size of [16, 32, 48, 128]) {
+    const png = fs.readFileSync("Extension/" + manifest.icons[size]);
+    assert.equal(png.toString("ascii",1,4),"PNG");
+    assert.equal(png.readUInt32BE(16),size);
+    assert.equal(png.readUInt32BE(20),size);
+  }
+});
+
 test("stable extension identity and explicit host allowlist", () => {
   const id = crypto.createHash("sha256").update(Buffer.from(manifest.key,"base64")).digest("hex")
     .slice(0,32).replace(/./g,x => String.fromCharCode(97+parseInt(x,16)));
+  assert.equal(id,"fkmmhhpihfmebddgpgfgkjbnjmnolchg");
+  assert.equal(host.name,"org.betternowplaying.bridge");
   assert.deepEqual(host.allowed_origins,["chrome-extension://" + id + "/"]);
   assert.ok(fs.readFileSync("Sources/Bridge/main.swift","utf8").includes(host.allowed_origins[0]));
   assert.deepEqual(manifest.host_permissions,manifest.content_scripts[0].matches);

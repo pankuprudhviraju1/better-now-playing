@@ -9,7 +9,19 @@ public struct BraveSetup {
 
     public let app: URL
     public let support: URL
-    public var extensionURL: URL { support.appendingPathComponent("BetterNowPlaying/Extension") }
+    public static let extensionFiles = ["player.js", "worker.js", "icon16.png", "icon32.png",
+                                        "icon48.png", "icon128.png", "manifest.json"]
+
+    // Brave binds an unpacked extension to its installation folder. Reuse a
+    // managed pre-rename folder in place so existing grants and shortcuts survive.
+    public var extensionURL: URL {
+        let current = support.appendingPathComponent("LionPlay")
+        let prior = support.appendingPathComponent("BetterNowPlaying")
+        let files = FileManager.default
+        let existing = files.fileExists(atPath: prior.appendingPathComponent(".installed").path) &&
+            !files.fileExists(atPath: current.appendingPathComponent(".installed").path)
+        return (existing ? prior : current).appendingPathComponent("Extension")
+    }
     public var hostURL: URL { support.appendingPathComponent("Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json") }
 
     public init(app: URL, support: URL) {
@@ -21,11 +33,11 @@ public struct BraveSetup {
     @discardableResult public func prepare() throws -> Bool {
         let files = FileManager.default
         let resources = app.appendingPathComponent("Contents/Resources")
-        let helper = app.appendingPathComponent("Contents/Helpers/BetterNowPlayingHost")
+        let helper = app.appendingPathComponent("Contents/Helpers/LionPlayHost")
         let template = resources.appendingPathComponent(hostURL.lastPathComponent)
         let marker = extensionURL.deletingLastPathComponent().appendingPathComponent(".installed")
         let managed = files.fileExists(atPath: marker.path)
-        let assets = try ["player.js", "worker.js", "manifest.json"].map { name in
+        let assets = try Self.extensionFiles.map { name in
             (extensionURL.appendingPathComponent(name), try Data(contentsOf: resources.appendingPathComponent("Extension/" + name)))
         }
         guard files.isExecutableFile(atPath: helper.path),

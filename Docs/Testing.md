@@ -15,9 +15,10 @@ Scripts/integration.sh --private --live
 Scripts/integration.sh --shorts
 Scripts/integration.sh --shorts --live
 Scripts/integration.sh --shorts --private
+Scripts/integration.sh --shorts --private --live
 ```
 
-**Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
+**Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The installer checks cover a new profile, an upgrade from BetterNowPlaying, relocation and conflicts with unmanaged files. The browser tests verify the extension ID, host name and icon dimensions. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
 
 **Native popup.** `Scripts/test-popover.sh` opens a small AppKit window with a real popover and disables AppKit’s built-in dismissal for the test. It sends synthetic mouse events inside its own process. This checks window and screen coordinates, left and secondary presses in the menu bar area, click delivery, the icon toggle and monitor removal. The automated test cannot verify system-wide delivery from the empty menu bar. The manual check below covers that interaction.
 
@@ -39,14 +40,16 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 | Environment | Verified |
 | --- | --- |
-| Automated local checks | 40 Swift checks, 14 worker tests including the 100-tab simulation, and 8 native popup checks |
+| Automated local checks | 50 Swift checks, 15 browser tests including the 100-tab simulation, and 8 native popup checks |
 | Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
 | Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
 | Shorts in Brave video PiP | Local fixture and live feed, both directions, same native PiP window, foreground process unchanged, disabled and hidden states and native button rendering |
 | Private Brave windows | Both local fixtures and a live YouTube video passed the private access and playback checks above. The Music player used a fixture. |
-| Installed app and extension | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
-| Packaging | Local signature verification, install and uninstall under a temporary home directory, and per-user installation |
+| Installed app and extension (prior releases) | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
+| Packaging | Bundle and mounted-image signature verification, fresh installs and upgrades in temporary home directories, a conflicting host registration, and per-user installation |
 | Appearance | Light and dark native view renders inspected. Installed popover checked in dark mode. |
+
+One private Shorts fixture run timed out waiting for playback to advance after returning to the first Short. Two isolated repeats and the private live YouTube run passed in both directions without leaving PiP.
 
 Live YouTube Music, actual 100-tab stress, login after a full logout, and every possible macOS Spaces or full-screen configuration remain manual checks. A local fixture cannot validate the current YouTube Music site or its queue behavior.
 
@@ -58,12 +61,13 @@ The current DMG was built on Apple silicon. The Intel slice was verified structu
 
 ## Manual release checklist
 
+- [ ] Upgrade an existing BetterNowPlaying profile. Confirm the same extension ID and private access setting after reloading, one lion icon, and one running native helper.
 - [ ] On a clean Mac, download the DMG in a browser. Drag the app to Applications, eject the image and launch the copied app. Check the setup panel without any developer tools installed.
 - [ ] Follow **Copy Folder Path** and **Load unpacked** in Brave. Confirm playback after closing the disk image and restarting the app.
 - [ ] Repeat on Intel and Apple silicon, and on the oldest supported macOS version.
 
 - [ ] Launch the app with Brave quit. Verify the offline message and **Open Brave**.
-- [ ] Disable only BetterNowPlaying at `brave://extensions/`. Check setup guidance, then enable it again. Confirm the empty state with no media tabs.
+- [ ] Disable only LionPlay at `brave://extensions/`. Check setup guidance, then enable it again. Confirm the empty state with no media tabs.
 - [ ] Start a YouTube video. Check the title, channel, thumbnail, elapsed time and remaining time. Pause and play from both the popup and the page.
 - [ ] Test a private video with **Allow in Private** off, then on. Confirm the **Private** label in both the popup and stack menu. Close the window or revoke access and check that the private player disappears and a regular player remains usable.
 - [ ] Turn on Repeat and verify the green repeat-one icon. Seek near the end and minimize Brave. Check that the same video restarts without reloading. Turn repeat off, then change YouTube’s own Loop setting and check the icon.

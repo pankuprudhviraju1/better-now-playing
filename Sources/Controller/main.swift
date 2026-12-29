@@ -14,7 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if appURL.path.contains("/AppTranslocation/") ||
            (try? appURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true {
             let alert = NSAlert()
-            alert.messageText = "Move BetterNowPlaying to Applications"
+            alert.messageText = "Move LionPlay to Applications"
             alert.informativeText = "Drag the app to Applications in Finder, then open it from there so Brave can find its helper."
             alert.runModal()
             NSApp.terminate(nil)
@@ -37,12 +37,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            let image = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "BetterNowPlaying")
+            let image = NSImage(named: "LionTemplate") ??
+                NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "LionPlay")
+            image?.size = NSSize(width: 19, height: 19)
+            image?.accessibilityDescription = "LionPlay"
+            button.setAccessibilityLabel("LionPlay")
             image?.isTemplate = true
             button.image = image
             button.target = self
             button.action = #selector(toggle)
-            button.toolTip = "BetterNowPlaying"
+            button.toolTip = "LionPlay"
         }
         item.isVisible = model.showIcon
         model.changeVisibility = { [weak self] show in

@@ -1,51 +1,59 @@
-# BetterNowPlaying
+<p align="center">
+  <img src="Docs/LionPlay.png" width="136" height="136" alt="LionPlay icon">
+</p>
+<h1 align="center">LionPlay</h1>
+<p align="center">
+  Control YouTube and YouTube Music in Brave from the macOS menu bar.<br>
+  <a href="https://github.com/pankuprudhviraju1/lionplay/releases/latest/download/LionPlay-macOS-universal.dmg"><strong>Download LionPlay for Mac</strong></a> · <a href="https://github.com/pankuprudhviraju1/lionplay/releases/latest">Release notes and checksum</a>
+</p>
 
-A native macOS menu bar controller for YouTube and YouTube Music in Brave. Click **Repeat** to loop the current video. Click the artwork, title or artist to restore its window and select its original tab, even after moving the tab.
+Loop a video, skip between Shorts in Picture in Picture, or click the artwork to return to the exact tab that’s playing. LionPlay finds it even if you moved the tab to another window. Playback controls and metadata stay on your Mac.
 
-The app uses SwiftUI, AppKit and a Manifest V3 extension. All controller traffic stays on the Mac. There are no service accounts, dependencies to install at runtime, background daemons or external media services.
-
-## Download for Mac
-
-**[Download BetterNowPlaying for macOS](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest/download/BetterNowPlaying-macOS-universal.dmg)** · [Release notes and checksum](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest)
+## Install on macOS
 
 The universal disk image includes the app, Brave extension and native helper. It targets macOS 13 or later on Apple silicon and Intel. You need Brave Browser. No Terminal, Xcode or source build is required.
 
-1. Open the downloaded DMG and drag **BetterNowPlaying** to **Applications**.
-2. Eject the disk image. Open BetterNowPlaying from Applications. A play circle appears in the menu bar.
+1. Open the downloaded DMG and drag **LionPlay** to **Applications**.
+2. Eject the disk image. Open LionPlay from Applications. A lion icon appears in the menu bar.
 3. Follow the one-time Brave setup below.
 
 > **First launch** — This build is ad hoc signed and has not been notarized by Apple. macOS may block it. If you have verified the download and trust its source, see [Apple’s guidance on opening an app](https://support.apple.com/en-us/102445) for the per-app **Open Anyway** option in System Settings → Privacy & Security. Leave Gatekeeper enabled. Managed Macs may restrict this option.
 
+### Upgrading from BetterNowPlaying
+
+Quit BetterNowPlaying before opening LionPlay. Move the old app out of Applications and keep your existing Brave extension installed. In `brave://extensions/`, click **Reload** on the BetterNowPlaying card. It should now read **LionPlay 1.2.0**. Your shortcuts and **Allow in Private** choice stay with the same extension. Check **Open at Login** if you used it before.
+
+LionPlay keeps the existing `~/Library/Application Support/BetterNowPlaying/Extension` folder for upgrades. Use **Copy Folder Path** if you need to connect another profile.
+
 ## Connect Brave once
 
-1. Click the play circle in the menu bar. If needed, choose **Set up extension…**, then **Copy Folder Path**.
+1. Click the lion icon in the menu bar. If needed, choose **Set up extension…**, then **Copy Folder Path**.
 2. In Brave, go to `brave://extensions/`. Turn on **Developer mode** and click **Load unpacked**.
 3. Press **Shift–Command–G**, paste the folder path and press Return. Click **Select**. You can also enter the path directly.
 
    ```text
-   ~/Library/Application Support/BetterNowPlaying/Extension
+   ~/Library/Application Support/LionPlay/Extension
    ```
 
-4. Confirm that **BetterNowPlaying** is enabled. The extension ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for each additional regular profile.
-5. Start a video in Brave. Click the menu bar play circle to control it. If a tab was still loading during installation, refresh that tab once.
+4. Confirm that **LionPlay** is enabled. The extension ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for each additional regular profile.
+5. Start a video in Brave. Click the menu bar lion icon to control it. If a tab was still loading during installation, refresh that tab once.
 
 ### Private windows (optional)
 
-In the same Brave profile, open `brave://extensions/` → **BetterNowPlaying** → **Details** and turn on **Allow in Private**. Return to your video. If you just updated the app, click **Reload** on the extension card first.
+In the same Brave profile, open `brave://extensions/` → **LionPlay** → **Details** and turn on **Allow in Private**. Return to your video. If you just updated the app, click **Reload** on the extension card first.
 
-Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube and YouTube Music players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. BetterNowPlaying keeps no viewing history.
+Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube and YouTube Music players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. LionPlay keeps no viewing history.
 
 ## YouTube Shorts in Picture in Picture
 
 Play a Short in Brave and open its video in **Picture in Picture** (PiP). Two round buttons appear beside the floating video. **↑** goes to the previous Short and **↓** advances to the next one. You can keep typing in your other app. The arrows move to the left when there is no room on the right, dim when YouTube has no video in that direction and disappear when you leave Shorts PiP.
 
 - Turn the floating controls on or off with **… → Show Shorts Arrows in PiP**. The menu bar player also shows up and down arrows for the selected Short.
-- Optionally assign shortcuts under BetterNowPlaying at `brave://extensions/shortcuts`. Choose **Global** if offered to use them outside Brave. No keys are assigned by default.
-- **Upgrading** from an earlier version requires reloading BetterNowPlaying at `brave://extensions/` after launching the updated app. Check for extension version **1.1.0**.
+- Optionally assign shortcuts under LionPlay at `brave://extensions/shortcuts`. Choose **Global** if offered to use them outside Brave. No keys are assigned by default.
 
 ## Use the controller
 
-Click the play circle to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
+Click the lion icon to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
 
 | Control | What happens |
 | --- | --- |
@@ -69,13 +77,15 @@ The controller reads media metadata, playback state and a small thumbnail from a
 Developers can use Swift 5.9 or newer and Apple's Command Line Tools or Xcode. Open `Package.swift` in Xcode to edit the project. To install from a checkout, run the following commands and then [connect Brave](#connect-brave-once).
 
 ```sh
-git clone https://github.com/pankuprudhviraju1/better-now-playing.git
-cd better-now-playing
+git clone https://github.com/pankuprudhviraju1/lionplay.git
+cd lionplay
 Scripts/install.sh
-open "$HOME/Applications/BetterNowPlaying.app"
+open "$HOME/Applications/LionPlay.app"
 ```
 
-`Scripts/build.sh` builds for the current Mac in `dist/BetterNowPlaying.app`. Use `Scripts/install.sh --built` to install it. `Scripts/package.sh` creates local source and build archives. `Scripts/release.sh` compiles both Mac architectures, verifies the bundled helper, mounts and checks the disk image and creates `dist/SHA256SUMS.txt`. The script uses ad hoc signatures. Developer ID distribution and Apple notarization require a separate signing process.
+`Scripts/build.sh` builds for the current Mac in `dist/LionPlay.app`. Use `Scripts/install.sh --built` to install it. `Scripts/package.sh` creates local source and build archives. `Scripts/release.sh` compiles both Mac architectures, verifies the bundled helper, mounts and checks the disk image and creates `dist/SHA256SUMS.txt`. The script uses ad hoc signatures. Developer ID distribution and Apple notarization require a separate signing process.
+
+To regenerate the extension icons and README artwork from `Resources/LionMark.png`, run `swift Scripts/Icon.swift "$PWD/.build/AppIcon.iconset" --export-brand`. The build generates the macOS icon and menu bar template automatically.
 
 ## Develop and test
 
@@ -99,11 +109,11 @@ The test suite uses Node.js 18+ and Swift. Integration checks additionally use F
 
 ## Update or uninstall
 
-**Update a downloaded app** by quitting BetterNowPlaying, replacing the existing app in the same Applications folder and launching it again. Click Reload on the extension at `brave://extensions/` after an update. Keep just one installed copy.
+**Update a downloaded app** by quitting LionPlay, replacing the existing app in the same Applications folder and launching it again. Click Reload on the extension at `brave://extensions/` after an update. Keep just one installed copy.
 
-**Uninstall a downloaded app** by turning off **Open at Login**, quitting BetterNowPlaying and removing the extension in each Brave profile. Move BetterNowPlaying from Applications to the Trash. Use Shift–Command–G in Finder to remove these two per-user items if present.
+**Uninstall a downloaded app** by turning off **Open at Login**, quitting LionPlay and removing the extension in each Brave profile. Move LionPlay from Applications to the Trash. Use Shift–Command–G in Finder to remove these two per-user items if present.
 
-- `~/Library/Application Support/BetterNowPlaying`
+- `~/Library/Application Support/LionPlay` (or `~/Library/Application Support/BetterNowPlaying` if you upgraded)
 - `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json`
 
 Leave other files in NativeMessagingHosts alone. Brave uses the Chrome compatibility directory on macOS.

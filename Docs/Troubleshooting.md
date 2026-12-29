@@ -2,17 +2,21 @@
 
 ## Installing the download
 
-Open the DMG and drag the app into Applications. Eject the disk image and launch the installed app. If macOS says the developer cannot be verified, review the [release notes](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest) and [Apple’s guidance](https://support.apple.com/en-us/102445). Approval can be restricted by an administrator. Keep macOS security protections enabled. If macOS reports damage, malware or a revoked signature, stop and discard the download.
+Open the DMG and drag the app into Applications. Eject the disk image and launch the installed app. If macOS says the developer cannot be verified, review the [release notes](https://github.com/pankuprudhviraju1/lionplay/releases/latest) and [Apple’s guidance](https://support.apple.com/en-us/102445). Approval can be restricted by an administrator. Keep macOS security protections enabled. If macOS reports damage, malware or a revoked signature, stop and discard the download.
 
 If the app cannot prepare Brave support, check that your account can write to its Application Support directory. Back up any unrelated files before resolving a conflict in the extension folder or native host registration. Quit other copies of the app. Reopen the installed app and reload the extension in Brave.
 
-## The play circle is missing
+## Brave still shows BetterNowPlaying
 
-Open BetterNowPlaying from Applications or Spotlight. The source installer uses `~/Applications`. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
+Quit the old app and open LionPlay. On `brave://extensions/`, enable **Developer mode** and click **Reload** on the old card. The same card should now show the lion and the name LionPlay. Leave the existing extension installed to preserve its settings. If you need to load it again, use **Copy Folder Path** in the app. Upgrades retain the old folder name.
+
+## The lion icon is missing
+
+Open LionPlay from Applications or Spotlight. The source installer uses `~/Applications`. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
 
 ## The popup says “Brave is offline” or “Connect Brave”
 
-1. Launch stable Brave Browser. Open `brave://extensions/` in the same profile as the video and make sure BetterNowPlaying is enabled. Use **Load unpacked** with the installed `Extension` directory if the card is absent.
+1. Launch stable Brave Browser. Open `brave://extensions/` in the same profile as the video and make sure LionPlay is enabled. Use **Load unpacked** with the installed `Extension` directory if the card is absent.
 2. Confirm that the ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. A different ID cannot use the registered host. Keep the public key from the repository’s manifest when developing locally.
 3. Run the following checks. The first command should print the absolute path to the helper inside the installed bundle. The next two commands should exit successfully.
 
@@ -21,10 +25,10 @@ Open BetterNowPlaying from Applications or Spotlight. The source installer uses 
    plutil -extract path raw "$manifest"
    test -x "$(plutil -extract path raw "$manifest")"
    helper="$(plutil -extract path raw "$manifest")"
-   codesign --verify --deep --strict "${helper%/Contents/Helpers/BetterNowPlayingHost}"
+   codesign --verify --deep --strict "${helper%/Contents/Helpers/LionPlayHost}"
    ```
 
-4. If a file is missing, quit the app, launch the installed copy to restore it, then reload only BetterNowPlaying in Brave. Allow a few seconds for the connection. The extension has a longer retry delay after repeated failures.
+4. If a file is missing, quit the app, launch the installed copy to restore it, then reload only LionPlay in Brave. Allow a few seconds for the connection. The extension has a longer retry delay after repeated failures.
 5. For technical diagnostics, open the extension’s service worker inspector from its card and inspect `connectionError`. A missing host points to the registration or executable path. A forbidden host points to an ID mismatch or managed policy. The host expects framed data on stdin, so launching it manually without the correct extension origin will fail.
 
 Brave for macOS uses a [Chrome compatibility path](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc). The app does not require a running copy of Chrome. If your Mac is managed, follow the organization’s extension policy. No security settings need to be disabled.
@@ -35,15 +39,15 @@ The connection is working. Start a video in a regular Brave tab on www.youtube.c
 
 ## Private videos are missing
 
-1. Open `brave://extensions/` in the regular window for the same profile. If you updated the Mac app, launch it and click **Reload** on BetterNowPlaying. Verify the extension shows version 1.0.2 or newer.
+1. Open `brave://extensions/` in the regular window for the same profile. If you updated the Mac app, launch it and click **Reload** on LionPlay. Verify the extension shows version 1.2.0 or newer.
 2. Select **Details** → **Allow in Private**. This is optional and is off by default. Brave’s switch also covers Tor windows. Titles and thumbnails will be visible in the macOS popup while open.
 3. Return to the private player. If a different video is pinned, open the stack menu and pick the **Private** entry or **Automatic**. If the player still does not appear, reload just the extension with Developer mode on. Refresh a missing video tab only if needed.
 
-To stop showing private players, turn off **Allow in Private**. BetterNowPlaying does not save a history of closed players.
+To stop showing private players, turn off **Allow in Private**. LionPlay does not save a history of closed players.
 
 ## Shorts arrows are missing
 
-Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.1.0 or newer at `brave://extensions/`. After replacing the app, launch it and reload the extension. In a private window, also check **Allow in Private**.
+Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.2.0 or newer at `brave://extensions/`. After replacing the app, launch it and reload the extension. In a private window, also check **Allow in Private**.
 
 A dim arrow indicates YouTube has no available action in that direction. For instance, the first Short can have no previous video. Close competing PiP windows if the controller cannot identify the source. If the browser or site changes its player implementation, check the menu bar player and re-enter video PiP. Shortcuts are optional and require manual assignment at `brave://extensions/shortcuts`.
 

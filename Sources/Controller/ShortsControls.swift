@@ -202,7 +202,7 @@ final class ShortsControls {
         return possible[0].1
     }
 
-    #if BNP_INTEGRATION
+    #if LIONPLAY_INTEGRATION
     var testPanels: [NSPanel] { [up, down] }
     var testWindowID: CGWindowID? { windowID }
     #endif

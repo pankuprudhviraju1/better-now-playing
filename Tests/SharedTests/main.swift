@@ -100,10 +100,10 @@ for (bytes, name) in [([UInt8](arrayLiteral: 0,0,0,0), "zero"), ([0,0,8,0], "ove
 // fixture with the real extension and host template. Never touch user settings.
 func checkFirstLaunch() throws {
     let files = FileManager.default
-    let base = files.temporaryDirectory.appendingPathComponent("BetterNowPlaying Tests " + UUID().uuidString)
+    let base = files.temporaryDirectory.appendingPathComponent("LionPlay Tests " + UUID().uuidString)
     defer { try? files.removeItem(at: base) }
     let support = base.appendingPathComponent("Library/Application Support")
-    let app = base.appendingPathComponent("Applications/BetterNowPlaying.app")
+    let app = base.appendingPathComponent("Applications/LionPlay.app")
     let contents = app.appendingPathComponent("Contents")
     try files.createDirectory(at: app.deletingLastPathComponent(), withIntermediateDirectories: true)
     if CommandLine.arguments.count == 2 {
@@ -114,16 +114,18 @@ func checkFirstLaunch() throws {
         try files.copyItem(at: repo.appendingPathComponent("Resources"), to: contents.appendingPathComponent("Resources"))
         try files.copyItem(at: repo.appendingPathComponent("Extension"), to: contents.appendingPathComponent("Resources/Extension"))
         try files.copyItem(at: repo.appendingPathComponent("Scripts/test.sh"),
-                           to: contents.appendingPathComponent("Helpers/BetterNowPlayingHost"))
+                           to: contents.appendingPathComponent("Helpers/LionPlayHost"))
     }
     let setup = BraveSetup(app: app, support: support)
     check(try setup.prepare(), "first launch copies bundled support files")
+    check(setup.extensionURL.path == support.appendingPathComponent("LionPlay/Extension").path,
+          "a fresh profile uses the LionPlay folder")
     let registration = try JSONSerialization.jsonObject(with: Data(contentsOf: setup.hostURL)) as! [String: Any]
-    check(registration["path"] as? String == contents.appendingPathComponent("Helpers/BetterNowPlayingHost").path,
+    check(registration["path"] as? String == contents.appendingPathComponent("Helpers/LionPlayHost").path,
           "native host uses absolute installed path with spaces")
     check(registration["allowed_origins"] as? [String] == ["chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/"],
           "registration keeps the extension allowlist")
-    for file in ["manifest.json", "worker.js", "player.js"] {
+    for file in BraveSetup.extensionFiles {
         let from = contents.appendingPathComponent("Resources/Extension/" + file)
         let to = setup.extensionURL.appendingPathComponent(file)
         check(files.contentsEqual(atPath: from.path, andPath: to.path), "extracted " + file)
@@ -131,12 +133,38 @@ func checkFirstLaunch() throws {
     check(try !setup.prepare(), "unchanged launch leaves registration alone")
     try files.removeItem(at: setup.extensionURL.appendingPathComponent("player.js"))
     check(try setup.prepare(), "recreate missing player script")
+    // Recreate a managed 1.1 installation in a separate test home. Brave still
+    // points to the previous directory and must pick up the new files there.
+    let oldSupport = base.appendingPathComponent("Upgrade/Library/Application Support")
+    let oldFolder = oldSupport.appendingPathComponent("BetterNowPlaying")
+    let oldExtension = oldFolder.appendingPathComponent("Extension")
+    try files.createDirectory(at: oldExtension, withIntermediateDirectories: true)
+    try Data().write(to: oldFolder.appendingPathComponent(".installed"))
+    try Data(#"{"name":"BetterNowPlaying","version":"1.1.0"}"#.utf8)
+        .write(to: oldExtension.appendingPathComponent("manifest.json"))
+    let upgrade = BraveSetup(app: app, support: oldSupport)
+    try files.createDirectory(at: upgrade.hostURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    var oldRegistration = registration
+    oldRegistration["path"] = "/Applications/BetterNowPlaying.app/Contents/Helpers/BetterNowPlayingHost"
+    try JSONSerialization.data(withJSONObject: oldRegistration).write(to: upgrade.hostURL)
+    check(try upgrade.prepare(), "a managed upgrade requires an extension reload")
+    check(upgrade.extensionURL.path == oldExtension.path &&
+          !files.fileExists(atPath: oldSupport.appendingPathComponent("LionPlay").path),
+          "upgrade keeps the existing unpacked extension path")
+    check(files.contentsEqual(atPath: upgrade.hostURL.path, andPath: setup.hostURL.path),
+          "upgrade registers the LionPlay helper at the original host name")
+    check(BraveSetup.extensionFiles.allSatisfy {
+        files.contentsEqual(atPath: oldExtension.appendingPathComponent($0).path,
+                            andPath: setup.extensionURL.appendingPathComponent($0).path)
+    }, "upgrade replaces the old manifest, scripts and icons")
+    check(try !upgrade.prepare(), "upgraded installs need only one reload")
+
     let relocated = base.appendingPathComponent("Other Location.app")
     try files.moveItem(at: app, to: relocated)
     let moved = BraveSetup(app: relocated, support: support)
     check(try moved.prepare(), "repair registration after moving the app")
     let updated = try JSONSerialization.jsonObject(with: Data(contentsOf: setup.hostURL)) as! [String: Any]
-    check(updated["path"] as? String == relocated.appendingPathComponent("Contents/Helpers/BetterNowPlayingHost").path,
+    check(updated["path"] as? String == relocated.appendingPathComponent("Contents/Helpers/LionPlayHost").path,
           "relocated helper path")
     try Data("{}".utf8).write(to: setup.hostURL, options: .atomic)
     do { try moved.prepare(); check(false, "unknown host") }

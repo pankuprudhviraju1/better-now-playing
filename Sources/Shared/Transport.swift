@@ -57,10 +57,11 @@ public struct Endpoint {
     public init(host: Bool) throws {
         let executable = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
         let contents = executable.deletingLastPathComponent().deletingLastPathComponent()
-        peerPath = contents.appendingPathComponent(host ? "MacOS/BetterNowPlaying" : "Helpers/BetterNowPlayingHost").path
-        #if BNP_INTEGRATION
-        let directoryName = "BetterNowPlayingTests"
+        peerPath = contents.appendingPathComponent(host ? "MacOS/LionPlay" : "Helpers/LionPlayHost").path
+        #if LIONPLAY_INTEGRATION
+        let directoryName = "LionPlayTests"
         #else
+        // Keep the listener path stable so a previous build cannot also own the menu.
         let directoryName = "BetterNowPlaying"
         #endif
         let directory = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()

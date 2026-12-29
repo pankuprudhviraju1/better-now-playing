@@ -2,8 +2,8 @@
   "use strict";
 
   // Installation may overlap document_idle on a recently opened player.
-  if (globalThis.betterNowPlayingAttached?.()) return;
-  globalThis.betterNowPlayingAttached = () => !!chrome.runtime?.id;
+  if (globalThis.lionPlayAttached?.() || globalThis.betterNowPlayingAttached?.()) return;
+  globalThis.lionPlayAttached = () => !!chrome.runtime?.id;
 
   const music = location.hostname === "music.youtube.com";
   const query = selector => document.querySelector(selector);

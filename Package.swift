@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "BetterNowPlaying",
+    name: "LionPlay",
     platforms: [.macOS(.v13)],
     products: [
-        .executable(name: "BetterNowPlaying", targets: ["Controller"]),
-        .executable(name: "BetterNowPlayingHost", targets: ["Bridge"]),
+        .executable(name: "LionPlay", targets: ["Controller"]),
+        .executable(name: "LionPlayHost", targets: ["Bridge"]),
         .executable(name: "CoreChecks", targets: ["CoreChecks"])
     ],
     targets: [

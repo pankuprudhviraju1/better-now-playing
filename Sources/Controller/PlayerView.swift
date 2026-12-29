@@ -24,8 +24,10 @@ struct PlayerView: View {
                         Label("Private", systemImage: "eyeglasses")
                     }
                 } else {
-                    Image(systemName: "play.circle.fill")
-                    Text("BetterNowPlaying")
+                    if let logo = NSImage(named: "LionTemplate") {
+                        Image(nsImage: logo).renderingMode(.template).resizable().frame(width: 17, height: 17)
+                    }
+                    Text("LionPlay")
                 }
                 Spacer()
                 settings
@@ -55,13 +57,13 @@ struct PlayerView: View {
         .alert("Private windows in Brave", isPresented: $privateSetup) {
             Button("OK") {}
         } message: {
-            Text("Open brave://extensions/ and choose BetterNowPlaying → Details → Allow in Private. Brave also applies this to Tor windows. Private titles and thumbnails appear in this popup while open. BetterNowPlaying saves no viewing history.")
+            Text("Open brave://extensions/ and choose LionPlay → Details → Allow in Private. Brave also applies this to Tor windows. Private titles and thumbnails appear in this popup while open. LionPlay saves no viewing history.")
         }
         .alert("Hide the menu bar icon?", isPresented: $confirmHide) {
             Button("Hide Icon") { model.showIcon = false }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Open BetterNowPlaying again from Applications or Spotlight to restore it.")
+            Text("Open LionPlay again from Applications or Spotlight to restore it.")
         }
     }
 
@@ -78,7 +80,7 @@ struct PlayerView: View {
             Divider()
             Button("Private Window Setup…") { privateSetup = true }
             Button("Show Brave Extension in Finder") { revealExtension() }
-            Button("Quit BetterNowPlaying") { NSApp.terminate(nil) }.keyboardShortcut("q")
+            Button("Quit LionPlay") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis.circle").font(.system(size: 16)).frame(width: 22, height: 22)
         }
@@ -91,7 +93,7 @@ struct PlayerView: View {
         if FileManager.default.fileExists(atPath: folder.appendingPathComponent("manifest.json").path) {
             NSWorkspace.shared.activateFileViewerSelecting([folder])
         } else {
-            model.alert("Reopen BetterNowPlaying from Applications to restore the extension files.")
+            model.alert("Reopen LionPlay from Applications to restore the extension files.")
         }
     }
 
@@ -199,7 +201,7 @@ struct PlayerView: View {
             Text(title).font(.system(size: 17, weight: .semibold))
             Text(model.bridgeIssue ?? (linked ? "Play a video in YouTube or YouTube Music in Brave." :
                 model.braveRunning ? "The extension hasn’t connected. Check that it’s installed and enabled." :
-                "Open Brave to connect to the BetterNowPlaying extension."))
+                "Open Brave to connect to the LionPlay extension."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             if !linked && model.bridgeIssue == nil {

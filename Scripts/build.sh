@@ -6,10 +6,10 @@ mode=${1:-release}
 out="$PWD/dist"
 mkdir -p "$out" .build/AppIcon.iconset
 stage="$(mktemp -d "$out/.stage.XXXXXX")"
-app="$stage/BetterNowPlaying.app"
+app="$stage/LionPlay.app"
 mkdir -p "$app/Contents/"{Helpers,MacOS,Resources/Extension}
-program="$app/Contents/MacOS/BetterNowPlaying"
-helper="$app/Contents/Helpers/BetterNowPlayingHost"
+program="$app/Contents/MacOS/LionPlay"
+helper="$app/Contents/Helpers/LionPlayHost"
 
 if [[ "$mode" == universal ]]; then
     # Build both slices using the SDK from Xcode or the Command Line Tools.
@@ -21,9 +21,9 @@ if [[ "$mode" == universal ]]; then
         xcrun swiftc "${options[@]}" -emit-module -emit-library -static -module-name Shared \
             Sources/Shared/*.swift -emit-module-path "$build/Shared.swiftmodule" -o "$build/libShared.a"
         xcrun swiftc "${options[@]}" -I "$build" -L "$build" -lShared -module-name Controller \
-            Sources/Controller/*.swift -o "$build/BetterNowPlaying"
+            Sources/Controller/*.swift -o "$build/LionPlay"
         xcrun swiftc "${options[@]}" -I "$build" -L "$build" -lShared -module-name Bridge \
-            Sources/Bridge/*.swift -o "$build/BetterNowPlayingHost"
+            Sources/Bridge/*.swift -o "$build/LionPlayHost"
     done
     for target in "$program" "$helper"; do
         file="$(basename "$target")"
@@ -32,24 +32,25 @@ if [[ "$mode" == universal ]]; then
         xcrun lipo "$target" -verify_arch x86_64
     done
 else
-    swift build -c "$mode" --product BetterNowPlaying
-    swift build -c "$mode" --product BetterNowPlayingHost
+    swift build -c "$mode" --product LionPlay
+    swift build -c "$mode" --product LionPlayHost
     bin="$(swift build -c "$mode" --show-bin-path)"
-    cp "$bin/BetterNowPlaying" "$program"
-    cp "$bin/BetterNowPlayingHost" "$helper"
+    cp "$bin/LionPlay" "$program"
+    cp "$bin/LionPlayHost" "$helper"
 fi
 
 swift Scripts/Icon.swift "$PWD/.build/AppIcon.iconset"
 iconutil -c icns .build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns"
+cp .build/LionTemplate.png "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/org.betternowplaying.bridge.json LICENSE "$app/Contents/Resources/"
-cp Extension/{player.js,worker.js,manifest.json} "$app/Contents/Resources/Extension/"
+cp Extension/{player.js,worker.js,manifest.json,icon16.png,icon32.png,icon48.png,icon128.png} "$app/Contents/Resources/Extension/"
 codesign --force --sign - "$helper"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
-if [[ -e "$out/BetterNowPlaying.app" ]]; then
-    mv "$out/BetterNowPlaying.app" "$stage/previous.app"
+if [[ -e "$out/LionPlay.app" ]]; then
+    mv "$out/LionPlay.app" "$stage/previous.app"
 fi
 mv "$app" "$out/"
 rm -rf "$stage"
-echo "Built $out/BetterNowPlaying.app"
+echo "Built $out/LionPlay.app"

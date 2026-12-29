@@ -6,7 +6,7 @@ import SwiftUI
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let testWindow = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 310, height: 80), styleMask: [.titled], backing: .buffered, defer: false)
-testWindow.title = "BetterNowPlaying focus test"
+testWindow.title = "LionPlay focus test"
 let model = PlayerModel()
 // Layout must also work on displays above and left of the main screen.
 for screen in [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: -1600, y: 900, width: 1600, height: 1080)] {

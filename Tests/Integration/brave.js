@@ -11,9 +11,9 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const qa = path.resolve(".build/Integration");
 const privateTest = process.argv.includes("--private");
 const live = process.argv.includes("--live");
-const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bnp-qa-"));
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "lionplay-qa-"));
 const host = require("../../Resources/org.betternowplaying.bridge.json");
-host.path = path.join(qa, "Contents/Helpers/BetterNowPlayingHost");
+host.path = path.join(qa, "Contents/Helpers/LionPlayHost");
 // Brave for macOS resolves per-user manifests outside even a custom --user-data-dir.
 // Register a distinct test-only name with exclusive create, never replace the user's host.
 const extension = path.join(profile, "qa-extension");
@@ -30,7 +30,7 @@ process.on("exit", () => fs.rmSync(registration,{force:true}));
 let app, lines, browser, id = 0, callbacks = new Map();
 const pending = [];
 const startApp = () => {
-  app = spawn(path.join(qa, "Contents/MacOS/BetterNowPlaying"), [qa], {stdio:["pipe","pipe","inherit"]});
+  app = spawn(path.join(qa, "Contents/MacOS/LionPlay"), [qa], {stdio:["pipe","pipe","inherit"]});
   lines = readline.createInterface({input:app.stdout});
   lines.on("line", line => pending.shift()?.(JSON.parse(line)));
 };
@@ -69,7 +69,7 @@ async function startBrowser() {
     "--mute-audio", "--disable-background-networking", "about:blank"
   ], {stdio:["ignore","ignore","pipe","pipe","pipe"]});
   browser.stderr.on("data", d => {
-    if (/native.messag|native_process|betternowplaying|extension error|native host/i.test(String(d))) console.error(String(d).slice(0,400));
+    if (/native.messag|native_process|lionplay|betternowplaying|extension error|native host/i.test(String(d))) console.error(String(d).slice(0,400));
   });
   let input = "";
   browser.stdio[4].setEncoding("utf8");

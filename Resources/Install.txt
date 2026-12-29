@@ -1,35 +1,41 @@
-BetterNowPlaying for macOS
+LionPlay for macOS
 Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
 
-1. Drag BetterNowPlaying to Applications, then eject this disk image.
+Upgrading from BetterNowPlaying?
+Quit the old app and move it out of Applications. Keep the extension
+installed. After opening LionPlay, click Reload on the BetterNowPlaying
+card in brave://extensions/ and check that it says LionPlay. Upgrades
+reuse the existing extension folder, shortcuts and private access choice.
+
+1. Drag LionPlay to Applications, then eject this disk image.
    If updating, quit the previous app first and replace it in the same folder.
 
-2. Open BetterNowPlaying from Applications. Find the play circle in your
+2. Open LionPlay from Applications. Find the lion icon in your
    menu bar. The app prepares the Brave helper and extension on this Mac.
 
 3. Click Copy Folder Path in the setup panel. In Brave, go to
    brave://extensions/ and turn on Developer mode. Click Load unpacked.
    Press Shift–Command–G, paste the path and press Return. Click Select.
 
-   If you prefer, enter the following path directly in the folder picker.
-   ~/Library/Application Support/BetterNowPlaying/Extension
+   For a new installation, you can also enter this path directly.
+   ~/Library/Application Support/LionPlay/Extension
 
    If the extension is already installed, click its Reload button instead.
 
-4. Play a video on YouTube. Click the menu bar play circle to see the
+4. Play a video on YouTube. Click the menu bar lion icon to see the
    controls. Click Repeat to loop, or the artwork to return to the tab.
 
 YouTube Shorts
 Open a Short in Brave’s Picture in Picture. Press ↑ for the previous Short
 or ↓ for the next one. Use … → Show Shorts Arrows in PiP to hide them.
-After an update, reload BetterNowPlaying at brave://extensions/ to load
+After an update, reload LionPlay at brave://extensions/ to load
 the new extension. Optional keys can be set at brave://extensions/shortcuts.
 
 Optional private playback
-In brave://extensions/ open BetterNowPlaying → Details → Allow in Private.
+In brave://extensions/ open LionPlay → Details → Allow in Private.
 Return to the player. This setting also covers Tor windows. Private titles
 and thumbnails are visible in the menu bar popup while the player is open.
-BetterNowPlaying keeps no viewing history.
+LionPlay keeps no viewing history.
 
 This community build has an ad hoc signature and has not been notarized
 by Apple. macOS may block it. If you trust the download and have checked
@@ -37,4 +43,4 @@ its integrity, see Apple’s guidance at https://support.apple.com/102445
 for the per-app approval option. Leave Gatekeeper enabled.
 
 Help and updates
-https://github.com/pankuprudhviraju1/better-now-playing
+https://github.com/pankuprudhviraju1/lionplay

@@ -38,7 +38,7 @@ final class BridgeServer {
         } catch WireError.occupied {
             failure?("Another copy is running. Quit it and reopen the installed app.")
         } catch {
-            failure?("Couldn’t start the local connection. Reopen BetterNowPlaying.")
+            failure?("Couldn’t start the local connection. Reopen LionPlay.")
         }
     }
 
