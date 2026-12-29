@@ -7,6 +7,7 @@ struct PlayerView: View {
     @ObservedObject var model: PlayerModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewState private var hovering = false
+    @ViewState private var privateSetup = false
     @ViewState private var confirmHide = false
     @ViewState private var copiedPath = false
     private var selected: Session? { model.library.selected }
@@ -19,6 +20,9 @@ struct PlayerView: View {
                     Text(session.media.music ? "YouTube Music" : "YouTube")
                     Text("·").foregroundStyle(.tertiary)
                     Text("Brave")
+                    if session.media.isPrivate {
+                        Label("Private", systemImage: "eyeglasses")
+                    }
                 } else {
                     Image(systemName: "play.circle.fill")
                     Text("BetterNowPlaying")
@@ -48,6 +52,11 @@ struct PlayerView: View {
         .background(.regularMaterial)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: selected?.id)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: model.setup)
+        .alert("Private windows in Brave", isPresented: $privateSetup) {
+            Button("OK") {}
+        } message: {
+            Text("Open brave://extensions/ and choose BetterNowPlaying → Details → Allow in Private. Brave also applies this to Tor windows. Private titles and thumbnails appear in this popup while open. BetterNowPlaying saves no viewing history.")
+        }
         .alert("Hide the menu bar icon?", isPresented: $confirmHide) {
             Button("Hide Icon") { model.showIcon = false }
             Button("Cancel", role: .cancel) {}
@@ -66,6 +75,7 @@ struct PlayerView: View {
             }
             Button("Hide Menu Bar Icon…") { confirmHide = true }
             Divider()
+            Button("Private Window Setup…") { privateSetup = true }
             Button("Show Brave Extension in Finder") { revealExtension() }
             Button("Quit BetterNowPlaying") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
@@ -131,7 +141,7 @@ struct PlayerView: View {
                     Button {
                         model.library.pin(item.id)
                     } label: {
-                        let prefix = item.media.playing ? "▶ " : "Ⅱ "
+                        let prefix = (item.media.playing ? "▶ " : "Ⅱ ") + (item.media.isPrivate ? "Private · " : "")
                         Label(prefix + String(item.media.title.prefix(45)) + " · " + String(item.media.windowId) + "/" + String(item.media.tabId),
                               systemImage: item.id == model.library.pinned ? "checkmark" : "macwindow")
                     }

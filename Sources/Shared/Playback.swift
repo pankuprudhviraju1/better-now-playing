@@ -40,6 +40,9 @@ public struct Media: Decodable {
     public let tabId: Int
     public let windowId: Int
     public let music: Bool
+    // Older extensions omit this field and only support regular windows.
+    public let incognito: Bool?
+    public var isPrivate: Bool { incognito == true }
     public let title: String
     public let artist: String
     public let playing: Bool

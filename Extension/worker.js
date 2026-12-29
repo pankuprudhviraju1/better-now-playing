@@ -76,12 +76,14 @@ function forget(tabId, source = sources.get(tabId)) {
 chrome.runtime.onConnect.addListener(port => {
   const sender = port.sender;
   if (port.name !== "player" || sender.id !== chrome.runtime.id || !sender.tab ||
-      sender.frameId !== 0 || sender.tab.incognito || !sender.documentId ||
+      sender.frameId !== 0 || !sender.documentId ||
       !/^https:\/\/(www|m|music)\.youtube\.com\//.test(sender.url)) {
     port.disconnect();
     return;
   }
-  const {id: tabId, windowId} = sender.tab;
+  // Brave only delivers private content scripts after the user opts in.
+  // Trust the browser's tab metadata, never a flag supplied by the page.
+  const {id: tabId, windowId, incognito} = sender.tab;
   const previous = sources.get(tabId);
   if (previous) {
     forget(tabId, previous);
@@ -97,7 +99,7 @@ chrome.runtime.onConnect.addListener(port => {
       const {token, state} = message;
       const id = sender.documentId + "." + token;
       if (id !== source.media?.id) source.jpeg = null;
-      source.media = {...state, id, tabId, windowId: source.windowId};
+      source.media = {...state, id, tabId, windowId: source.windowId, incognito: incognito === true};
       publish(source);
     }
     if (message.kind === "art" && source.media?.id === sender.documentId + "." + message.token &&
@@ -173,18 +175,21 @@ chrome.tabs.onAttached.addListener((tabId, info) => {
 });
 chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === retryAlarm) connect(); });
 chrome.runtime.onStartup.addListener(connect);
-// Declarative scripts only run on navigation. Attach the same script once to
-// already-loaded players on install/update, without reloading or waking discarded tabs.
+chrome.runtime.onInstalled.addListener(connect);
+// Changing private access reloads the extension without navigating existing tabs.
+// On each worker start, attach once to eligible pages that finished loading.
 async function attachOpenTabs() {
-  connect();
   const patterns = chrome.runtime.getManifest().content_scripts[0].matches;
-  const tabs = await chrome.tabs.query({url: patterns});
+  const [tabs, allowPrivate] = await Promise.all([
+    chrome.tabs.query({url: patterns}),
+    chrome.extension.isAllowedIncognitoAccess().catch(() => false)
+  ]);
   for (const {id, discarded, incognito, status} of tabs) {
-    if (discarded || incognito || status !== "complete" || sources.has(id)) continue;
+    if (discarded || (incognito && !allowPrivate) || status !== "complete" || sources.has(id)) continue;
     try {
       await chrome.scripting.executeScript({target: {tabId: id}, files: ["player.js"]});
     } catch { /* Tab closed, navigated away or site access was withheld. */ }
   }
 }
-chrome.runtime.onInstalled.addListener(attachOpenTabs);
 connect();
+attachOpenTabs().catch(() => { /* Declarative scripts still handle future navigations. */ });

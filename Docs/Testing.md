@@ -2,13 +2,15 @@
 
 ## Reproduce the tests
 
-Run these commands from the project root. The first two need a Swift toolchain, macOS and Node.js 18 or newer. The last two also require Brave Browser in /Applications, FFmpeg with libvpx, and a logged-in desktop. Leave focus alone during the window checks. The tests briefly bring their own windows forward.
+Run these commands from the project root. The first two need a Swift toolchain, macOS and Node.js 18 or newer. The integration tests also require Brave Browser in /Applications, FFmpeg with libvpx, and a logged-in desktop. Leave focus alone during the window checks. The tests briefly bring their own windows forward.
 
 ```sh
 Scripts/test.sh
 Scripts/build.sh
 Scripts/integration.sh
 Scripts/integration.sh --live
+Scripts/integration.sh --private
+Scripts/integration.sh --private --live
 ```
 
 **Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
@@ -16,6 +18,8 @@ Scripts/integration.sh --live
 **Browser integration.** The harness compiles the production Swift model, transport, host, server and views with a separate test socket. A small test-only AppKit entry point accepts commands over pipes and inspects state. The test uses a disposable Brave profile, an extension copy with a unique native host name, and a temporary matching registration in the user’s Chrome compatibility directory. It connects through a DevTools pipe to the new process only. Neither the test controller nor the DevTools interface ships in the app. The test removes its profile and registration on normal exit.
 
 The default run serves silent, locally generated WebM fixtures through request interception. Real Brave decodes the videos, runs the extension, launches the host, switches tabs, restores a minimized window and changes focus. The site markup is synthetic. This lets the test exercise YouTube and YouTube Music selectors without requiring an account or live content.
+
+**Private windows.** The `--private` run opens a private window in the disposable profile. It enables Developer mode there for the unpacked test extension. It checks that the player stays hidden before opt-in, then uses Brave’s **Allow in Private** switch. The test exercises discovery without a video reload, the private flag, playback commands, tab focus, revocation, re-enabling and closure. With local fixtures it also verifies the regular player stays independent and checks a new private YouTube Music player. Add `--live` for the public YouTube video in a private window.
 
 **Live YouTube.** The optional `--live` run opens the public video “Me at the zoo” with browser audio muted. It starts playback with an initial browser gesture, sends commands through the native model, and reads the actual video state. The other tabs are blank. The run can fail because of connectivity, consent screens, ads or regional restrictions. It does not sign in or change an existing profile.
 
@@ -27,9 +31,10 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 | Environment | Verified |
 | --- | --- |
-| Automated local checks | 31 Swift checks and 12 worker tests, including the 100-tab simulation |
+| Automated local checks | 34 Swift checks and 13 worker tests, including the 100-tab simulation |
 | Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
 | Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
+| Private Brave windows | Both local fixtures and a live YouTube video passed the private access and playback checks above. The Music player used a fixture. |
 | Installed app and extension | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
 | Packaging | Local signature verification, install and uninstall under a temporary home directory, and per-user installation |
 | Appearance | Light and dark native view renders inspected. Installed popover checked in dark mode. |
@@ -51,6 +56,7 @@ The current DMG was built on Apple silicon. The Intel slice was verified structu
 - [ ] Launch the app with Brave quit. Verify the offline message and **Open Brave**.
 - [ ] Disable only BetterNowPlaying at `brave://extensions/`. Check setup guidance, then enable it again. Confirm the empty state with no media tabs.
 - [ ] Start a YouTube video. Check the title, channel, thumbnail, elapsed time and remaining time. Pause and play from both the popup and the page.
+- [ ] Test a private video with **Allow in Private** off, then on. Confirm the **Private** label in both the popup and stack menu. Close the window or revoke access and check that the private player disappears and a regular player remains usable.
 - [ ] Turn on Repeat and verify the green repeat-one icon. Seek near the end and minimize Brave. Check that the same video restarts without reloading. Turn repeat off, then change YouTube’s own Loop setting and check the icon.
 - [ ] Seek forward and backward by clicking and dragging. Verify synchronization with page-side seeking and speed changes. Check a paused seek and playback after buffering.
 - [ ] Navigate to a different video in the same tab. Check for a new title and artwork. Try both directions on a multi-item playlist.

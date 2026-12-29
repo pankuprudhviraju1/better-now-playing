@@ -18,14 +18,17 @@ function port() {
     disconnect() { this.onDisconnect.fire(); }};
 }
 
-function fixture() {
-  const native = port(), calls = [];
+function fixture({tabs = [], allowPrivate = false} = {}) {
+  const native = port(), calls = [], injected = [];
   const target = {id:107,windowId:12,active:false};
   let state = "minimized";
   const chrome = {
     runtime: {id:"extension",connectNative(name) {assert.equal(name,host.name);return native;},
-      onConnect:event(),onInstalled:event(),onStartup:event()},
+      onConnect:event(),onInstalled:event(),onStartup:event(),getManifest:() => manifest},
+    extension: {async isAllowedIncognitoAccess() {return allowPrivate;}},
+    scripting: {async executeScript({target,files}) {injected.push([target.tabId,files[0]]);}},
     tabs: {onRemoved:event(),onAttached:event(),onReplaced:event(),
+      async query({url}) {assert.deepEqual(url,manifest.host_permissions);return tabs;},
       async get(id) {assert.equal(id,107); return {...target};},
       async update(id,options) {calls.push(["tab",id,options.active]);return Object.assign(target,options);}},
     windows: {async get(id) {return {id,state};},
@@ -37,7 +40,7 @@ function fixture() {
     const content = port();
     Object.assign(content,{name:"player",sender:{tab:{...target},id:"extension",frameId:0,documentId,url}});
     chrome.runtime.onConnect.fire(content);
-    content.onMessage.fire({kind:"state",token:"track",state:{title:"Hello",tabId:999,windowId:999}});
+    content.onMessage.fire({kind:"state",token:"track",state:{title:"Hello",tabId:999,windowId:999,incognito:!target.incognito}});
     return content;
   }
   function sync() {native.onMessage.fire({kind:"sync",v:1});}
@@ -45,7 +48,7 @@ function fixture() {
     native.onMessage.fire({kind:"command",v:1,id,action,tabId:107,windowId:12,request:"r",value:1});
   }
   sync();
-  return {chrome,native,calls,target,open,sync,send};
+  return {chrome,native,calls,target,open,sync,send,injected};
 }
 
 test("stable extension identity and explicit host allowlist", () => {
@@ -60,6 +63,7 @@ test("verified sender overrides content-supplied IDs", () => {
   const {open,native} = fixture();open();
   assert.equal(native.log.at(-1).media.tabId,107);
   assert.equal(native.log.at(-1).media.windowId,12);
+  assert.equal(native.log.at(-1).media.incognito,false);
 });
 test("reject an unrelated page", () => {
   const {open,native} = fixture();open("other","https://www.youtube.com.example.org/");
@@ -98,19 +102,41 @@ test("app reconnect replays artwork and requests a fresh position", () => {
   assert.equal(page.log.at(-1).kind,"refresh");
 });
 
-test("install attaches only to existing loaded regular YouTube tabs",async () => {
-  const {chrome,open} = fixture();
-  const injected = [];
-  open();
-  chrome.runtime.getManifest = () => manifest;
-  chrome.tabs.query = async ({url}) => {
-    assert.deepEqual(url,manifest.host_permissions);
-    return [{id:107,status:"complete"},{id:108,status:"complete"},{id:109,status:"loading"},
-      {id:110,discarded:true,status:"complete"},{id:111,incognito:true,status:"complete"}];
-  };
-  chrome.scripting = {async executeScript({target,files}) {injected.push(target.tabId);assert.equal(files[0],"player.js");}};
-  chrome.runtime.onInstalled.fire();await tick();
-  assert.deepEqual(injected,[108]);
+test("worker startup respects private access and skips discarded, loading and connected tabs",async () => {
+  assert.equal(manifest.incognito,"spanning");
+  const tabs = [{id:107,status:"complete"},{id:108,status:"complete"},{id:109,status:"loading"},
+    {id:110,discarded:true,status:"complete"},{id:111,incognito:true,status:"complete"}];
+  for (const allowPrivate of [false,true]) {
+    const {open,injected} = fixture({tabs,allowPrivate});
+    open();
+    await tick();
+    assert.deepEqual(injected,allowPrivate ? [[108,"player.js"],[111,"player.js"]] : [[108,"player.js"]]);
+  }
+});
+
+test("private playback uses browser identity and closing it removes metadata and art from sync", async () => {
+  const {chrome,native,calls,target,open,send,sync} = fixture({allowPrivate:true});
+  target.id = 106;
+  const regular = open("regular");
+  Object.assign(target,{id:107,incognito:true,windowId:32});
+  const player = open("private","https://music.youtube.com/watch?v=local");
+  assert.equal(native.log.at(-1).media.incognito,true);
+  player.onMessage.fire({kind:"art",token:"track",jpeg:"eA=="});
+  send("loop","private.track");
+  send("focus","private.track");
+  await tick();
+  assert.equal(player.log[0].action,"loop");
+  assert.equal(regular.log.length,0);
+  assert.deepEqual(calls,[["window",32,"normal"],["tab",107,true],["window",32,true]]);
+  chrome.tabs.onRemoved.fire(107);
+  assert.equal(native.log.at(-1).kind,"remove");
+  native.log.length = 0;
+  sync();
+  assert.deepEqual(native.log.map(m => m.kind),["hello","update"]);
+  assert.equal(native.log[1].media.id,"regular.track");
+  send("loop","private.track");
+  assert.ok(native.log.at(-1).error);
+  assert.equal(player.log.length,1);
 });
 
 test("route one of 100 same-title players across 20 windows by IDs alone", async () => {

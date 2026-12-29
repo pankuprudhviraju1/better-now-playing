@@ -19,6 +19,12 @@ Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
 4. Play a video on YouTube. Click the menu bar play circle to see the
    controls. Click Repeat to loop, or the artwork to return to the tab.
 
+Optional private playback
+In brave://extensions/ open BetterNowPlaying → Details → Allow in Private.
+Return to the player. This setting also covers Tor windows. Private titles
+and thumbnails are visible in the menu bar popup while the player is open.
+BetterNowPlaying keeps no viewing history.
+
 This community build has an ad hoc signature and has not been notarized
 by Apple. macOS may block it. If you trust the download and have checked
 its integrity, see Apple’s guidance at https://support.apple.com/102445

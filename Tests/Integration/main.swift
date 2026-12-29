@@ -44,7 +44,7 @@ func reply(_ input: String) {
     }
     let sessions: [[String: Any]] = model.library.sessions.map {
         ["id": $0.media.id, "title": $0.media.title, "tab": $0.media.tabId, "window": $0.media.windowId,
-         "loop": $0.media.loop, "playing": $0.media.playing, "art": $0.artwork != nil,
+         "incognito": $0.media.isPrivate, "loop": $0.media.loop, "playing": $0.media.playing, "art": $0.artwork != nil,
          "position": $0.media.position, "duration": $0.media.duration]
     }
     let result: [String: Any] = ["focused": focusConfirmed, "connected": !model.peers.isEmpty, "sessions": sessions,

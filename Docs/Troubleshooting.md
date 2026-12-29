@@ -31,7 +31,15 @@ Brave for macOS uses a [Chrome compatibility path](https://github.com/brave/brav
 
 ## The popup says “Nothing playing”
 
-The connection is working. Start a video in a regular Brave tab on www.youtube.com or music.youtube.com. Allow the extension access to the corresponding site. Wait for the actual player to load after ads. If the page was discarded, still loading or had site access withheld during installation, visit it and refresh once. The controller deliberately ignores third-party embeds and private windows.
+The connection is working. Start a video in a regular Brave tab on www.youtube.com or music.youtube.com. Allow the extension access to the corresponding site. Wait for the actual player to load after ads. If the page was discarded, still loading or had site access withheld during installation, visit it and refresh once. The controller ignores third-party embeds.
+
+## Private videos are missing
+
+1. Open `brave://extensions/` in the regular window for the same profile. If you updated the Mac app, launch it and click **Reload** on BetterNowPlaying. Verify the extension shows version 1.0.2 or newer.
+2. Select **Details** → **Allow in Private**. This is optional and is off by default. Brave’s switch also covers Tor windows. Titles and thumbnails will be visible in the macOS popup while open.
+3. Return to the private player. If a different video is pinned, open the stack menu and pick the **Private** entry or **Automatic**. If the player still does not appear, reload just the extension with Developer mode on. Refresh a missing video tab only if needed.
+
+To stop showing private players, turn off **Allow in Private**. BetterNowPlaying does not save a history of closed players.
 
 ## The wrong source is displayed
 

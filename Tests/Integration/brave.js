@@ -9,6 +9,7 @@ const readline = require("node:readline");
 const {once} = require("node:events");
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 const qa = path.resolve(".build/Integration");
+const privateTest = process.argv.includes("--private");
 const live = process.argv.includes("--live");
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bnp-qa-"));
 const host = require("../../Resources/org.betternowplaying.bridge.json");
@@ -123,8 +124,8 @@ function fixture(params, session) {
   cdp("Fetch.fulfillRequest", {requestId:params.requestId,responseCode:200,
     responseHeaders:[{name:"Content-Type",value:"text/html"}],body:Buffer.from(html).toString("base64")},session).catch(console.error);
 }
-async function page(label, newWindow = false, music = false) {
-  const {targetId} = await cdp("Target.createTarget", {url:"about:blank", newWindow});
+async function page(label, newWindow = false, music = false, existingTarget) {
+  const targetId = existingTarget || (await cdp("Target.createTarget", {url:"about:blank", newWindow})).targetId;
   const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
   const base = music ? "https://music.youtube.com/" : "https://www.youtube.com/";
   if (!live) await cdp("Fetch.enable", {patterns:[{urlPattern:base + "*"}]}, sessionId);
@@ -132,9 +133,104 @@ async function page(label, newWindow = false, music = false) {
   return {targetId, sessionId, ...(await cdp("Browser.getWindowForTarget",{targetId}))};
 }
 const video = (tab, expr) => evaluate(tab.sessionId, 'document.querySelector("video").' + expr);
+// This page and worker belong to the temporary test profile only. Use Brave's
+// own UI so the extension runs across a real permission change and reload.
+async function privatePlayback() {
+  const extensionID = "fkmmhhpihfmebddgpgfgkjbnjmnolchg";
+  const {targetId} = await cdp("Target.createTarget", {url:"about:blank"});
+  const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
+  await cdp("Page.navigate", {url:"brave://extensions/?id=" + extensionID},sessionId);
+  const toggle = `document.querySelector('extensions-manager')?.shadowRoot
+    ?.querySelector('extensions-detail-view')?.shadowRoot
+    ?.querySelector('#allow-incognito')?.shadowRoot?.querySelector('cr-toggle')`;
+  await until("private access is off by default", async () =>
+    await evaluate(sessionId, toggle + "?.checked") === false);
+  const clickSetting = async selector => {
+    await cdp("Target.activateTarget", {targetId});
+    await until("extension settings focused", () => evaluate(sessionId,"document.hasFocus()"));
+    await evaluate(sessionId, selector + ".scrollIntoView({block:'center',behavior:'instant'})");
+    await wait(450);
+    const {x,y,hit} = await evaluate(sessionId, `(() => {
+      const button = ${selector};
+      const rect = button.getBoundingClientRect();
+      const x = rect.x + rect.width/2, y = rect.y + rect.height/2;
+      return {x,y,hit:button.getRootNode().elementFromPoint(x,y) === button};
+    })()`);
+    assert.ok(hit);
+    for (const type of ["mouseMoved","mousePressed","mouseReleased"]) {
+      await cdp("Input.dispatchMouseEvent",{type,x,y,button:"left",clickCount:1},sessionId);
+    }
+    await wait(500);
+  };
+  // An unpacked extension must survive Brave reloading it on permission changes.
+  const devMode = "document.querySelector('extensions-manager').shadowRoot.querySelector('extensions-toolbar').shadowRoot.querySelector('#devMode')";
+  if (!await evaluate(sessionId, devMode + ".checked")) await clickSetting(devMode);
+  const switchAccess = async enabled => {
+    await clickSetting(toggle);
+    await until("Brave private access " + (enabled ? "enabled" : "disabled"), async () =>
+      await evaluate(sessionId, toggle + "?.checked") === enabled);
+    await cdp("Target.activateTarget", {targetId:tab.targetId});
+  };
+  async function newPrivateTab() {
+    const {targetInfos} = await cdp("Target.getTargets");
+    const worker = targetInfos.find(t => t.type === "service_worker" && t.url === "chrome-extension://" + extensionID + "/worker.js");
+    assert.ok(worker);
+    const background = (await cdp("Target.attachToTarget", {targetId:worker.targetId,flatten:true})).sessionId;
+    await evaluate(background, 'chrome.windows.create({incognito:true,url:"about:blank"}).then(() => true)');
+    await cdp("Target.detachFromTarget", {sessionId:background});
+    const settings = targetInfos.find(t => t.targetId === targetId);
+    const tab = (await cdp("Target.getTargets")).targetInfos.find(t => t.type === "page" &&
+      t.browserContextId !== settings.browserContextId && !targetInfos.some(old => old.targetId === t.targetId));
+    assert.ok(tab);
+    return tab.targetId;
+  }
+
+  const regular = live ? null : await page("Regular");
+  if (regular) await until("regular playback before opt-in", s => s.sessions.length === 1 && !s.sessions[0].incognito);
+  const tab = await page(live ? "jNQXAC9IVRw" : "Private", false, false, await newPrivateTab());
+  await until("private video ready before opt-in", async () => await evaluate(tab.sessionId, 'document.querySelector("video")?.readyState > 0'), live ? 25000 : 9000);
+  await wait(500);
+  assert.equal((await ask()).sessions.length, regular ? 1 : 0);
+  console.log("PASS no private player before opt-in");
+  await switchAccess(true);
+  const ready = await until("already-open private player identified without navigation", s => s.connected &&
+    s.sessions.length === (regular ? 2 : 1) && s.sessions.filter(t => t.incognito && t.duration > 0).length === 1);
+  const index = ready.sessions.findIndex(t => t.incognito);
+  if (live) {
+    const start = await cdp("Runtime.evaluate", {expression:'document.querySelector("video").play()',userGesture:true,awaitPromise:true},tab.sessionId);
+    if (start.exceptionDetails) throw Error(start.exceptionDetails.exception?.description);
+  }
+  await ask("loop " + index + " 1");
+  await until("private loop affects only the selected player", async s => s.sessions[index]?.loop &&
+    await video(tab,"loop") && (!regular || !await video(regular,"loop")));
+  await ask("pause " + index);
+  await until("private pause", async s => !s.sessions[index]?.playing && await video(tab,"paused"));
+  await ask("seek " + index + " 3");
+  await until("private seek", s => Math.abs(s.sessions[index]?.position - 3) < 0.1);
+  await ask("play " + index);
+  await until("private play and thumbnail", async s => s.sessions[index]?.playing && s.sessions[index]?.art && !await video(tab,"paused"));
+  await ask("render");
+  await cdp("Target.activateTarget", {targetId});
+  await ask("focus " + index);
+  await until("focus returns to the private tab", async s => s.focused && await evaluate(tab.sessionId,"document.hasFocus()"));
+  const onlyRegular = s => s.connected && s.sessions.length === (regular ? 1 : 0) && s.sessions.every(t => !t.incognito);
+  await switchAccess(false);
+  await until("revoking access removes private playback", onlyRegular);
+  await switchAccess(true);
+  await until("private playback recovers on re-enabling access", s => s.sessions.some(t => t.incognito));
+  await cdp("Target.closeTarget", {targetId:tab.targetId});
+  await until("closing the private window clears the player", onlyRegular);
+  if (!live) {
+    const music = await page("PrivateMusic", false, true, await newPrivateTab());
+    await until("new private Music player detected", s => s.sessions.some(t => t.incognito && t.title === "Music fixture"));
+    await cdp("Target.closeTarget", {targetId:music.targetId});
+    await until("regular player remains after private Music window closes", onlyRegular);
+  }
+}
 async function run() {
   startApp();
   await startBrowser();
+  if (privateTest) return privatePlayback();
   const a = await page(live ? "jNQXAC9IVRw" : "First");
   try {
     await until("media detection", s => s.sessions.length && s.sessions[0].duration > 0, live ? 25000 : 9000);

@@ -29,6 +29,12 @@ The universal disk image includes the app, Brave extension and native helper. It
 4. Confirm that **BetterNowPlaying** is enabled. The extension ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for each additional regular profile.
 5. Start a video in Brave. Click the menu bar play circle to control it. If a tab was still loading during installation, refresh that tab once.
 
+### Private windows (optional)
+
+In the same Brave profile, open `brave://extensions/` → **BetterNowPlaying** → **Details** and turn on **Allow in Private**. Return to your video. If you just updated the app, click **Reload** on the extension card first.
+
+Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube and YouTube Music players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. BetterNowPlaying keeps no viewing history.
+
 ## Use the controller
 
 | Control | What happens |
@@ -38,13 +44,13 @@ The universal disk image includes the app, Brave extension and native helper. It
 | Stack, at far left | Select a tab, or choose **Automatic** to follow the most recently started playing source. Matching titles are distinguished by window and tab IDs. |
 | Time bar | Click or drag to seek. VoiceOver offers five-second adjustments. Live streams without a finite duration have no scrub control. |
 | Previous and next | Invokes the page’s own available controls. A disabled button means the site has no usable control. |
-| More (…) | Toggle **Open at Login**, hide the icon, reveal the installed extension or quit. |
+| More (…) | View **Private Window Setup…**, toggle **Open at Login**, hide the icon, reveal the installed extension or quit. |
 
 Open the app again from Spotlight or Applications to restore a hidden icon. If login approval is requested, review the entry in System Settings → General → Login Items. Login is optional and initially off.
 
 ## Scope and privacy
 
-Only top-level HTTPS pages on `www.youtube.com`, `m.youtube.com` and `music.youtube.com` are supported. Private windows and third-party embeds are excluded. The extension uses native messaging, a reconnect alarm and scripting scoped to the same three sites to attach to already-open pages. It requests no access to browser history, cookies or all websites.
+Only top-level HTTPS pages on `www.youtube.com`, `m.youtube.com` and `music.youtube.com` are supported. Private windows require [explicit access](#private-windows-optional). Third-party embeds are excluded. The extension uses native messaging, a reconnect alarm and scripting scoped to the same three sites to attach to already-open pages. It requests no access to browser history, cookies or all websites.
 
 The controller reads media metadata, playback state and a small thumbnail from already decoded pixels. It never requests thumbnail URLs or sends data to a server. A generic tile appears if pixels are unavailable or protected. Metadata is kept in memory. A user gesture in Brave may be necessary before a new video can play. YouTube Music queue repeat and the current HTML media element’s loop setting can be independent.
 
@@ -69,6 +75,8 @@ Scripts/test.sh
 # Integration tests run in separate Brave and IPC sessions.
 Scripts/integration.sh
 Scripts/integration.sh --live
+Scripts/integration.sh --private
+Scripts/integration.sh --private --live
 ```
 
 The test suite uses Node.js 18+ and Swift. Integration checks additionally use FFmpeg and a graphical Mac with Brave. The live run opens a public YouTube video in a muted, temporary profile. See the [testing guide](Docs/Testing.md) for exact scope, limitations and the manual checklist.

@@ -12,9 +12,10 @@ func check(_ value: Bool, _ name: String) {
 func event(_ raw: String) throws -> Event {
     try JSONDecoder().decode(Event.self, from: Data(raw.utf8))
 }
-func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double) throws -> Event {
-    try event("""
-    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,
+func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double, incognito: Bool? = nil) throws -> Event {
+    let privacy = incognito.map { "\"incognito\":\($0)," } ?? ""
+    return try event("""
+    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,\(privacy)
     "title":"A 🎬","artist":"Test","playing":\(active),"advancing":true,"duration":30,"position":10,
     "loop":false,"previous":false,"next":true,"rate":1.5,"activity":\(time)}}
     """)
@@ -44,6 +45,15 @@ library.apply(try update("invalid", -1, true, 10), peer: other)
 check(library.sessions.count == 1, "invalid source rejected")
 library.disconnect(other)
 check(library.selected == nil, "restart clears stale sources")
+check(!original.media.isPrivate, "legacy update represents a regular window")
+library.apply(try update("regular", 1, true, 1, incognito: false), peer: peer)
+library.apply(try update("private", 2, true, 2, incognito: true), peer: peer)
+check(library.selected?.media.isPrivate == true, "private source can be selected automatically")
+library.pin(library.selected?.id)
+library.apply(try event(#"{"v":1,"kind":"remove","id":"private"}"#), peer: peer)
+check(library.pinned == nil && library.sessions.count == 1 && library.selected?.media.id == "regular",
+      "closing a private player clears its pin and restores the regular player")
+library.disconnect(peer)
 let encoded = try JSONEncoder().encode(Command(.loop, for: original.media, value: 1))
 let command = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
 check(command["tabId"] as? Int == 7 && command["windowId"] as? Int == 12 &&
