@@ -1,0 +1,54 @@
+# Verification and manual checklist
+
+## Reproduce the tests
+
+Run these commands from the project root. The first two need a Swift toolchain, macOS and Node.js 18 or newer. The last two also require Brave Browser in /Applications, FFmpeg with libvpx, and a logged-in desktop. Leave focus alone during the window checks. The tests briefly bring their own windows forward.
+
+```sh
+Scripts/test.sh
+Scripts/build.sh
+Scripts/integration.sh
+Scripts/integration.sh --live
+```
+
+**Local checks.** `Scripts/test.sh` runs the Swift package’s CoreChecks executable and Node’s built-in test runner. The Swift checks exercise session selection, time extrapolation, ID scoping, dropped connections, framing, UTF-8 byte counts and truncated or oversized input. The worker checks use simulated browser APIs to exercise tab moves, stale commands, activation order, origin filtering, native retries, snapshot replay and initial attachment. The 100-tab case simulates 20 windows with identical titles. The Swift checks run without XCTest so Command Line Tools alone suffice.
+
+**Browser integration.** The harness compiles the production Swift model, transport, host, server and views with a separate test socket. A small test-only AppKit entry point accepts commands over pipes and inspects state. The test uses a disposable Brave profile, an extension copy with a unique native host name, and a temporary matching registration in the user’s Chrome compatibility directory. It connects through a DevTools pipe to the new process only. Neither the test controller nor the DevTools interface ships in the app. The test removes its profile and registration on normal exit.
+
+The default run serves silent, locally generated WebM fixtures through request interception. Real Brave decodes the videos, runs the extension, launches the host, switches tabs, restores a minimized window and changes focus. The site markup is synthetic. This lets the test exercise YouTube and YouTube Music selectors without requiring an account or live content.
+
+**Live YouTube.** The optional `--live` run opens the public video “Me at the zoo” with browser audio muted. It starts playback with an initial browser gesture, sends commands through the native model, and reads the actual video state. The other tabs are blank. The run can fail because of connectivity, consent screens, ads or regional restrictions. It does not sign in or change an existing profile.
+
+Each integration run renders both SwiftUI appearances under `.build/Integration/popup-light.png` and `popup-dark.png`. These are test outputs. Inspect their layout visually. Close a remaining test browser only if you interrupted the run. Remove only leftover native manifest files matching `org.betternowplaying.bridge.test<PID>.json` after confirming that they reference this project’s test helper.
+
+## Coverage on the development Mac
+
+Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Node 22.18.0.
+
+| Environment | Verified |
+| --- | --- |
+| Automated local checks | 19 Swift checks and 12 worker tests, including the 100-tab simulation |
+| Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
+| Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
+| Installed app and extension | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
+| Packaging | Local signature verification, install and uninstall under a temporary home directory, and per-user installation |
+| Appearance | Light and dark native view renders inspected. Installed popover checked in dark mode. |
+
+Live YouTube Music, actual 100-tab stress, login after a full logout, and every possible macOS Spaces or full-screen configuration remain manual checks. A local fixture cannot validate the current YouTube Music site or its queue behavior.
+
+## Manual release checklist
+
+- [ ] Launch the app with Brave quit. Verify the offline message and **Open Brave**.
+- [ ] Disable only BetterNowPlaying at `brave://extensions/`. Check setup guidance, then enable it again. Confirm the empty state with no media tabs.
+- [ ] Start a YouTube video. Check the title, channel, thumbnail, elapsed time and remaining time. Pause and play from both the popup and the page.
+- [ ] Turn on Repeat and verify the green repeat-one icon. Seek near the end and minimize Brave. Check that the same video restarts without reloading. Turn repeat off, then change YouTube’s own Loop setting and check the icon.
+- [ ] Seek forward and backward by clicking and dragging. Verify synchronization with page-side seeking and speed changes. Check a paused seek and playback after buffering.
+- [ ] Navigate to a different video in the same tab. Check for a new title and artwork. Try both directions on a multi-item playlist.
+- [ ] Start a track on music.youtube.com. Check the title, artist, controls, loop and track transitions. Compare queue repeat with the actual media element’s repeat setting.
+- [ ] Play two videos simultaneously in different tabs, then put one in another window. Verify automatic choice, manual selection and returning to Automatic.
+- [ ] Put the desired player behind another tab, minimize its window, activate a non-browser app, and click the popup artwork. Verify the exact window and tab, without a new tab. Repeat with the title and artist. Move the tab and retest.
+- [ ] Repeat with many windows and duplicate titles. Test full-screen and multi-Space arrangements if used.
+- [ ] Close the selected player and then the last player. Confirm fallback or empty state. Restart Brave and the app separately. Check that stale IDs do not control unrelated tabs.
+- [ ] Change macOS appearance between light and dark. Check long titles, high contrast, reduced motion, repeated popup opening, keyboard focus and VoiceOver controls.
+- [ ] Hide the icon, then reopen the running app from Spotlight to restore it. Test Open at Login across a logout and restore the original preference.
+- [ ] Check idle usage with the popup closed in Activity Monitor. Verify uninstall using a separate test account if needed.

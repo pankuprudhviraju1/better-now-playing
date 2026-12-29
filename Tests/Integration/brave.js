@@ -1,0 +1,265 @@
+// Exercise the shipped extension and host with an isolated, disposable Brave profile.
+// The DevTools pipe has no network listener and never attaches to existing windows.
+const fs = require("node:fs");
+const path = require("node:path");
+const {spawn} = require("node:child_process");
+const os = require("node:os");
+const assert = require("node:assert/strict");
+const readline = require("node:readline");
+const {once} = require("node:events");
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+const qa = path.resolve(".build/Integration");
+const live = process.argv.includes("--live");
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "bnp-qa-"));
+const host = require("../../Resources/org.betternowplaying.bridge.json");
+host.path = path.join(qa, "Contents/Helpers/BetterNowPlayingHost");
+// Brave for macOS resolves per-user manifests outside even a custom --user-data-dir.
+// Register a distinct test-only name with exclusive create, never replace the user's host.
+const extension = path.join(profile, "qa-extension");
+fs.cpSync("Extension", extension, {recursive:true});
+const worker = path.join(extension, "worker.js");
+const original = host.name;
+host.name += ".test" + process.pid;
+fs.writeFileSync(worker, fs.readFileSync(worker, "utf8").replace(original, host.name));
+const hosts = path.join(os.homedir(),"Library/Application Support/Google/Chrome/NativeMessagingHosts");
+fs.mkdirSync(hosts, {recursive:true});
+const registration = path.join(hosts, host.name + ".json");
+fs.writeFileSync(registration, JSON.stringify(host), {mode:0o600,flag:"wx"});
+process.on("exit", () => fs.rmSync(registration,{force:true}));
+let app, lines, browser, id = 0, callbacks = new Map();
+const pending = [];
+const startApp = () => {
+  app = spawn(path.join(qa, "Contents/MacOS/BetterNowPlaying"), [qa], {stdio:["pipe","pipe","inherit"]});
+  lines = readline.createInterface({input:app.stdout});
+  lines.on("line", line => pending.shift()?.(JSON.parse(line)));
+};
+const ask = (command = "state") => new Promise((resolve, reject) => {
+  const timeout = setTimeout(() => reject(Error("The test controller did not respond")), 6000);
+  pending.push(result => {clearTimeout(timeout);resolve(result);});
+  app.stdin.write(command + "\n");
+});
+async function until(name, predicate, ms = 8000) {
+  const end = Date.now() + ms;
+  let state;
+  while (Date.now() < end) {
+    state = await ask();
+    if (state.error) throw Error(state.error);
+    if (await predicate(state)) {console.log("PASS", name); return state;}
+    await wait(160);
+  }
+  throw Error("Timed out: " + name + " " + JSON.stringify(state));
+}
+
+function cdp(method, params = {}, sessionId) {
+  return new Promise((resolve, reject) => {
+    const request = ++id;
+    const timeout = setTimeout(() => reject(Error("No reply to " + method)), 12000);
+    callbacks.set(request, message => {
+      clearTimeout(timeout);
+      message.error ? reject(Error(message.error.message)) : resolve(message.result);
+    });
+    browser.stdio[3].write(JSON.stringify({id:request, method, params, sessionId}) + "\0");
+  });
+}
+async function startBrowser() {
+  browser = spawn("/Applications/Brave Browser.app/Contents/MacOS/Brave Browser", [
+    "--user-data-dir=" + profile, "--no-first-run", "--no-default-browser-check",
+    "--load-extension=" + extension, "--remote-debugging-pipe",
+    "--mute-audio", "--disable-background-networking", "about:blank"
+  ], {stdio:["ignore","ignore","pipe","pipe","pipe"]});
+  browser.stderr.on("data", d => {
+    if (/native.messag|native_process|betternowplaying|extension error|native host/i.test(String(d))) console.error(String(d).slice(0,400));
+  });
+  let input = "";
+  browser.stdio[4].setEncoding("utf8");
+  browser.stdio[4].on("data", chunk => {
+    input += chunk;
+    for (let split; (split = input.indexOf("\0")) >= 0;) {
+      const m = JSON.parse(input.slice(0,split));
+      input = input.slice(split + 1);
+      if (m.id) {callbacks.get(m.id)?.(m);callbacks.delete(m.id);}
+      if (m.method === "Fetch.requestPaused") fixture(m.params, m.sessionId);
+    }
+  });
+  console.log("Browser", (await cdp("Browser.getVersion")).product);
+  try { await until("Brave → native host → Swift handshake", s => s.connected, 12000); }
+  catch (e) {
+    const {targetInfos} = await cdp("Target.getTargets");
+    for (const t of targetInfos.filter(t => t.type === "service_worker" && t.url.includes("fkmmhhpi"))) {
+      const {sessionId} = await cdp("Target.attachToTarget", {targetId:t.targetId,flatten:true});
+      console.log("Extension:", await evaluate(sessionId, "JSON.stringify({host:HOST,hasHost:!!native,connected,retry,connectionError})"));
+    }
+    throw e;
+  }
+}
+async function stopBrowser() {
+  if (browser && browser.exitCode === null) {
+    const exited = once(browser, "exit");
+    await cdp("Browser.close").catch(() => {});
+    await Promise.race([exited, wait(2400)]);
+    if (browser.exitCode === null) browser.kill("SIGTERM");
+  }
+}
+async function evaluate(session, expression) {
+  const {result, exceptionDetails} = await cdp("Runtime.evaluate", {expression, returnByValue:true, awaitPromise:true}, session);
+  if (exceptionDetails) throw Error(exceptionDetails.exception?.description || exceptionDetails.text);
+  return result.value;
+}
+function fixture(params, session) {
+  const label = new URL(params.request.url).searchParams.get("v");
+  const clip = fs.readFileSync(path.join(qa, "video.webm")).toString("base64");
+  let html = '<!doctype html><title>' + label + ' - YouTube</title><div id="movie_player" class="html5-video-player">' +
+    '<video muted autoplay class="html5-main-video" src="data:video/webm;base64,' + clip + '"></video>' +
+    '<button class="ytp-prev-button" onclick="document.title=\'Previous\'">Previous</button>' +
+    '<button class="ytp-next-button" onclick="document.title=\'Next\'">Next</button></div>' +
+    '<div id="upload-info"><div id="channel-name"><a>Local test pattern</a></div></div>';
+  if (params.request.url.startsWith("https://music.")) {
+    html += `<ytmusic-player-bar><span class="title">Music fixture</span>
+      <span class="byline"><a>Local artist</a></span>
+      <button class="next-button" onclick="document.querySelector('.title').textContent='Another track'">Next</button>
+      <button class="previous-button" onclick="document.querySelector('.title').textContent='Music fixture'">Prev</button>
+      </ytmusic-player-bar>`;
+  }
+  cdp("Fetch.fulfillRequest", {requestId:params.requestId,responseCode:200,
+    responseHeaders:[{name:"Content-Type",value:"text/html"}],body:Buffer.from(html).toString("base64")},session).catch(console.error);
+}
+async function page(label, newWindow = false, music = false) {
+  const {targetId} = await cdp("Target.createTarget", {url:"about:blank", newWindow});
+  const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
+  const base = music ? "https://music.youtube.com/" : "https://www.youtube.com/";
+  if (!live) await cdp("Fetch.enable", {patterns:[{urlPattern:base + "*"}]}, sessionId);
+  await cdp("Page.navigate", {url:base + "watch?v=" + label}, sessionId);
+  return {targetId, sessionId, ...(await cdp("Browser.getWindowForTarget",{targetId}))};
+}
+const video = (tab, expr) => evaluate(tab.sessionId, 'document.querySelector("video").' + expr);
+async function run() {
+  startApp();
+  await startBrowser();
+  const a = await page(live ? "jNQXAC9IVRw" : "First");
+  try {
+    await until("media detection", s => s.sessions.length && s.sessions[0].duration > 0, live ? 25000 : 9000);
+  } catch (err) {
+    console.log("Page diagnostic", await evaluate(a.sessionId,
+      'JSON.stringify({title:document.title,player:!!document.querySelector("video"),message:document.querySelector(".ytp-error-content-wrap, #main-message")?.innerText?.slice(0,180)})'));
+    throw err;
+  }
+  if (live) {
+    await wait(2400);
+    console.log("Player",await ask(),await evaluate(a.sessionId,'JSON.stringify({video:document.querySelectorAll("video").length,title:document.title,current:document.querySelector("video")?.currentTime,notice:document.querySelector(".ytp-error-content-wrap")?.innerText?.slice(0,180)})'));
+    // A first user gesture is needed under Brave's normal autoplay policy.
+    const start = await cdp("Runtime.evaluate", {expression:'document.querySelector("video").play()',userGesture:true,awaitPromise:true},a.sessionId);
+    if (start.exceptionDetails) throw Error(start.exceptionDetails.exception?.description);
+    await until("playback started in browser",s => s.sessions[0]?.playing);
+  }
+  if (!live) {
+    const before = (await ask()).sessions[0];
+    await evaluate(a.sessionId, `history.pushState({}, "", "/watch?v=changed");
+      document.title = "Changed - YouTube";
+      document.dispatchEvent(new Event("yt-navigate-finish"))`);
+    const changed = await until("same-tab video switch", s =>
+      s.sessions.length === 1 && s.sessions[0].title === "Changed");
+    assert.equal(changed.sessions[0].tab, before.tab);
+    assert.equal(changed.sessions[0].window, before.window);
+    assert.notEqual(changed.sessions[0].id, before.id);
+  }
+  await ask("loop 0 1");
+  await until("element loop enabled", async s => s.sessions[0]?.loop && await video(a, "loop"));
+  await ask("pause 0");
+  await until("pause", async s => !s.sessions[0]?.playing && await video(a, "paused"));
+  await ask("seek 0 4");
+  await until("seek forward", s => Math.abs(s.sessions[0].position - 4) < 0.1);
+  await ask("seek 0 1");
+  await until("seek backward", s => Math.abs(s.sessions[0].position - 1) < 0.1);
+  await ask("play 0");
+  await until("play", async s => s.sessions[0]?.playing && !await video(a,"paused"));
+  await until("local thumbnail", s => s.sessions[0]?.art);
+  await ask("render");
+  for (const appearance of ["light","dark"]) {
+    assert.ok(fs.statSync(path.join(qa, "popup-" + appearance + ".png")).size > 1024);
+  }
+  console.log("PASS light and dark SwiftUI render");
+  await video(a, "loop = false");
+  await until("website loop change", s => !s.sessions[0]?.loop);
+  await ask("loop 0 1");
+  await until("loop on again", s => s.sessions[0]?.loop);
+  await ask("loop 0 0");
+  await until("loop off from Swift", async s => !s.sessions[0]?.loop && !await video(a,"loop"));
+  let b,c;
+  if (live) {
+    const blank = async newWindow => {
+      const {targetId} = await cdp("Target.createTarget",{url:"about:blank",newWindow});
+      const {sessionId} = await cdp("Target.attachToTarget",{targetId,flatten:true});
+      return {sessionId,...(await cdp("Browser.getWindowForTarget",{targetId}))};
+    };
+    await ask("loop 0 1");
+    await until("loop ready", s => s.sessions[0]?.loop);
+    b = await blank(false);
+    c = await blank(true);
+  } else {
+    await ask("next 0");
+    await until("site next", s => s.sessions[0].title === "Next");
+    await ask("previous 0");
+    await until("site previous", s => s.sessions[0].title === "Previous");
+    await ask("loop 0 1");
+    b = await page("Second");
+    await until("two tabs", s => s.sessions.length === 2);
+    c = await page("Third", true);
+    await until("multiple windows", s => s.sessions.length === 3 && new Set(s.sessions.map(t => t.window)).size === 2);
+  }
+  assert.equal(a.windowId,b.windowId);
+  assert.notEqual(a.windowId,c.windowId);
+  await cdp("Browser.setWindowBounds",{windowId:a.windowId,bounds:{windowState:"minimized"}});
+  await wait(650);
+  assert.equal((await cdp("Browser.getWindowBounds",{windowId:a.windowId})).bounds.windowState,"minimized");
+  const duration = (await ask()).sessions[0].duration;
+  await ask("seek 0 " + (duration - 0.65));
+  await until("seek near end",async () => await video(a, "currentTime") > duration - 1);
+  await wait(live ? 2400 : 1300);
+  assert.ok(await video(a,"currentTime") < 4 && !await video(a, "paused"));
+  console.log("PASS actual loop across end while minimized");
+  if (!(await ask()).otherApp) {
+    await ask("activate");
+    await wait(500);
+    if (!(await ask()).otherApp) {
+      const finder = spawn("/usr/bin/open",["-a","Finder",path.resolve("dist")]);
+      await once(finder,"exit");
+    }
+  }
+  await until("another app active", s => s.otherApp);
+  await ask("focus 0");
+  await until("exact restored window and tab in foreground", async s => s.focused && !s.otherApp &&
+    (await cdp("Browser.getWindowBounds",{windowId:a.windowId})).bounds.windowState !== "minimized" &&
+    await evaluate(a.sessionId,"document.hasFocus()") && await evaluate(b.sessionId,'document.visibilityState === "hidden"'));
+  if (live) return;
+  await cdp("Target.closeTarget", {targetId:a.targetId});
+  await until("closed tab removed", s => s.sessions.length === 2 && !s.sessions.some(t => t.title === "Previous"));
+  const done = once(app,"exit"); app.stdin.write("quit\n"); await done;
+  startApp();
+  await until("app restart restores sessions", s => s.connected && s.sessions.length === 2);
+  const workers = (await cdp("Target.getTargets")).targetInfos;
+  const worker = workers.find(t => t.type === "service_worker" && t.url.includes("fkmmhhpi"));
+  assert.ok(worker);
+  await cdp("Target.closeTarget", {targetId:worker.targetId});
+  await until("new worker reattaches to existing players", async s => {
+    const targets = (await cdp("Target.getTargets")).targetInfos;
+    const restarted = targets.some(t => t.type === "service_worker" && t.url === worker.url && t.targetId !== worker.targetId);
+    return restarted && s.connected && s.sessions.length === 2;
+  },15000);
+  await stopBrowser();
+  await until("browser quit invalidates sessions", s => !s.connected && !s.sessions.length);
+  await startBrowser();
+  const music = await page("Fourth",false,true);
+  const ready = await until("browser restart detects Music fixture", s => s.sessions.some(t => t.title === "Music fixture"));
+  const index = ready.sessions.findIndex(t => t.title === "Music fixture");
+  await ask("loop " + index + " 1");
+  await until("Music fixture loop", async s => s.sessions[index]?.loop && await video(music,"loop"));
+  await ask("next " + index);
+  await until("Music fixture track change", s => s.sessions[index]?.title === "Another track");
+  await ask("previous " + index);
+  await until("Music fixture previous", s => s.sessions[index]?.title === "Music fixture");
+}
+run().catch(e => {console.error(e);process.exitCode = 1;}).finally(async () => {
+  await stopBrowser();
+  app.stdin.end();
+  fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});
+});

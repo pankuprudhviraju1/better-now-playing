@@ -1,0 +1,71 @@
+import Foundation
+import Darwin
+import Shared
+
+var passed = 0
+func check(_ value: Bool, _ name: String) {
+    guard value else { fatalError("Failed: " + name) }
+    passed += 1
+    print("PASS", name)
+}
+
+func event(_ raw: String) throws -> Event {
+    try JSONDecoder().decode(Event.self, from: Data(raw.utf8))
+}
+func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double) throws -> Event {
+    try event("""
+    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,
+    "title":"A 🎬","artist":"Test","playing":\(active),"advancing":true,"duration":30,"position":10,
+    "loop":false,"previous":false,"next":true,"rate":1.5,"activity":\(time)}}
+    """)
+}
+
+var library = Library()
+let peer = UUID(), other = UUID()
+library.apply(try update("first", 7, true, 1), peer: peer)
+library.apply(try update("second", 8, false, 2), peer: peer)
+check(library.selected?.media.id == "first", "playing beats paused")
+let original = library.selected!
+check(original.media.elapsed(after: 2) == 13, "rate correction")
+check(original.media.elapsed(after: 100) == 30, "end clamp")
+check(library.sessions[1].media.elapsed(after: 2) == 10, "paused does not advance")
+library.apply(try update("second", 8, true, 3), peer: peer)
+check(library.selected?.media.id == "second", "most recent playing tab wins")
+library.pin(original.id)
+check(library.selected?.id == original.id, "manual selection")
+library.apply(try update("replacement", 7, false, 4), peer: peer)
+library.apply(try event(#"{"v":1,"kind":"remove","id":"first"}"#), peer: peer)
+check(library.selected?.media.id == "replacement" && library.sessions.count == 2, "new track keeps pin and rejects late removal")
+library.apply(try update("replacement", 7, true, 5), peer: other)
+check(library.sessions.count == 3, "profile-scoped IDs")
+library.disconnect(peer)
+check(library.pinned == nil && library.selected?.peer == other, "disconnect clears pin and drops only that peer")
+library.apply(try update("invalid", -1, true, 10), peer: other)
+check(library.sessions.count == 1, "invalid source rejected")
+library.disconnect(other)
+check(library.selected == nil, "restart clears stale sources")
+let encoded = try JSONEncoder().encode(Command(.loop, for: original.media, value: 1))
+let command = try JSONSerialization.jsonObject(with: encoded) as! [String: Any]
+check(command["tabId"] as? Int == 7 && command["windowId"] as? Int == 12 &&
+      command["action"] as? String == "loop" && command["value"] as? Int == 1, "loop routed by IDs")
+check(clockString(3659.9) == "1:00:59" && clockString(-1) == "0:00", "time formatting")
+let pipe = Pipe()
+let input = pipe.fileHandleForReading.fileDescriptor
+let output = pipe.fileHandleForWriting.fileDescriptor
+let message = Data("hello 🎧".utf8)
+try Frame.write(message, to: output)
+try Frame.write(encoded, to: output)
+let first = try Frame.read(input)
+let second = try Frame.read(input)
+check(first == message && second == encoded, "consecutive frames use byte lengths")
+try pipe.fileHandleForWriting.close()
+let eof = try Frame.read(input)
+check(eof == nil, "clean EOF")
+for (bytes, name) in [([UInt8](arrayLiteral: 0,0,0,0), "zero"), ([0,0,8,0], "oversized"), ([1,0], "short header"), ([3,0,0,0,1], "partial body")] {
+    let bad = Pipe()
+    try bad.fileHandleForWriting.write(contentsOf: Data(bytes))
+    try bad.fileHandleForWriting.close()
+    do { _ = try Frame.read(bad.fileHandleForReading.fileDescriptor); check(false, name) }
+    catch { check(true, name + " rejected") }
+}
+print("Swift checks passed:", passed)

@@ -1,0 +1,143 @@
+"use strict";
+const assert = require("node:assert/strict");
+const test = require("node:test");
+const fs = require("node:fs");
+const vm = require("node:vm");
+const crypto = require("node:crypto");
+const manifest = require("../../Extension/manifest.json");
+const host = require("../../Resources/org.betternowplaying.bridge.json");
+const source = fs.readFileSync("Extension/worker.js", "utf8");
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function event() {
+  const callbacks = [];
+  return {addListener(fn) { callbacks.push(fn); }, fire(...args) { callbacks.forEach(fn => fn(...args)); }};
+}
+function port() {
+  return {onMessage:event(),onDisconnect:event(), log:[],
+    postMessage(data) { this.log.push(JSON.parse(JSON.stringify(data))); },
+    disconnect() { this.onDisconnect.fire(); }};
+}
+
+function fixture() {
+  const native = port(), calls = [];
+  const target = {id:107,windowId:12,active:false};
+  let state = "minimized";
+  const chrome = {
+    runtime: {id:"extension",connectNative(name) {assert.equal(name,host.name);return native;},
+      onConnect:event(),onInstalled:event(),onStartup:event()},
+    tabs: {onRemoved:event(),onAttached:event(),onReplaced:event(),
+      async get(id) {assert.equal(id,107); return {...target};},
+      async update(id,options) {calls.push(["tab",id,options.active]);return Object.assign(target,options);}},
+    windows: {async get(id) {return {id,state};},
+      async update(id,options) {calls.push(["window",id,options.state || options.focused]);state = options.state || state;}},
+    alarms: {onAlarm:event(),create(){},clear(){}}
+  };
+  vm.runInNewContext(source,{chrome,setTimeout,clearTimeout});
+  function open(documentId = "doc", url = "https://www.youtube.com/watch?v=local") {
+    const content = port();
+    Object.assign(content,{name:"player",sender:{tab:{...target},id:"extension",frameId:0,documentId,url}});
+    chrome.runtime.onConnect.fire(content);
+    content.onMessage.fire({kind:"state",token:"track",state:{title:"Hello",tabId:999,windowId:999}});
+    return content;
+  }
+  function sync() {native.onMessage.fire({kind:"sync",v:1});}
+  function send(action,id = "doc.track") {
+    native.onMessage.fire({kind:"command",v:1,id,action,tabId:107,windowId:12,request:"r",value:1});
+  }
+  sync();
+  return {chrome,native,calls,target,open,sync,send};
+}
+
+test("stable extension identity and explicit host allowlist", () => {
+  const id = crypto.createHash("sha256").update(Buffer.from(manifest.key,"base64")).digest("hex")
+    .slice(0,32).replace(/./g,x => String.fromCharCode(97+parseInt(x,16)));
+  assert.deepEqual(host.allowed_origins,["chrome-extension://" + id + "/"]);
+  assert.ok(fs.readFileSync("Sources/Bridge/main.swift","utf8").includes(host.allowed_origins[0]));
+  assert.deepEqual(manifest.host_permissions,manifest.content_scripts[0].matches);
+  assert.deepEqual(manifest.permissions.sort(),["alarms","nativeMessaging","scripting"]);
+});
+test("verified sender overrides content-supplied IDs", () => {
+  const {open,native} = fixture();open();
+  assert.equal(native.log.at(-1).media.tabId,107);
+  assert.equal(native.log.at(-1).media.windowId,12);
+});
+test("reject an unrelated page", () => {
+  const {open,native} = fixture();open("other","https://www.youtube.com.example.org/");
+  assert.equal(native.log.length,1);
+});
+test("target by tab ID, unminimize then select then focus", async () => {
+  const {open,send,calls,native} = fixture();open();send("focus");await tick();
+  assert.deepEqual(calls,[["window",12,"normal"],["tab",107,true],["window",12,true]]);
+  assert.equal(native.log.at(-1).kind,"result");
+});
+test("use fresh window after drag to a different window", async () => {
+  const {open,send,calls,target,chrome} = fixture();open();target.windowId = 41;
+  chrome.tabs.onAttached.fire(107,{newWindowId:41});send("focus");await tick();
+  assert.equal(calls.at(-1)[1],41);
+});
+test("reject stale actions after a track change", async () => {
+  const {open,send,calls,native} = fixture();const page = open();
+  page.onMessage.fire({kind:"state",token:"new",state:{}});
+  send("focus");send("loop");await tick();
+  assert.equal(calls.length,0);assert.equal(page.log.length,0);assert.ok(native.log.at(-1).error);
+});
+test("a mid-command tab close prevents focus", async () => {
+  const {open,send,calls,chrome} = fixture();open();send("focus");chrome.tabs.onRemoved.fire(107);await tick();
+  assert.deepEqual(calls,[]);
+});
+test("replacement document takes ownership, old disconnect is harmless", () => {
+  const {open,send} = fixture();const first = open();const second = open("replacement");
+  first.disconnect();send("loop","replacement.track");
+  assert.equal(second.log[0].token,"track");assert.equal(second.log[0].value,1);
+});
+test("app reconnect replays artwork and requests a fresh position", () => {
+  const {open,sync,native} = fixture();const page = open();
+  page.onMessage.fire({kind:"art",token:"track",jpeg:"eA=="});
+  native.log.length = 0;sync();
+  assert.deepEqual(native.log.map(m => m.kind),["hello","update","artwork"]);
+  assert.equal(page.log.at(-1).kind,"refresh");
+});
+
+test("install attaches only to existing loaded regular YouTube tabs",async () => {
+  const {chrome,open} = fixture();
+  const injected = [];
+  open();
+  chrome.runtime.getManifest = () => manifest;
+  chrome.tabs.query = async ({url}) => {
+    assert.deepEqual(url,manifest.host_permissions);
+    return [{id:107,status:"complete"},{id:108,status:"complete"},{id:109,status:"loading"},
+      {id:110,discarded:true,status:"complete"},{id:111,incognito:true,status:"complete"}];
+  };
+  chrome.scripting = {async executeScript({target,files}) {injected.push(target.tabId);assert.equal(files[0],"player.js");}};
+  chrome.runtime.onInstalled.fire();await tick();
+  assert.deepEqual(injected,[108]);
+});
+
+test("route one of 100 same-title players across 20 windows by IDs alone", async () => {
+  const {target,open,send,calls} = fixture();
+  const tabs = new Map();
+  for (let id = 100; id < 200; id++) {
+    // All players have the same title. Seven tabs in window 12, then nineteen more windows.
+    const windowId = id >= 101 && id <= 107 ? 12 : 13 + (id % 19);
+    Object.assign(target, {id, windowId});
+    tabs.set(id,open("doc" + id));
+  }
+  Object.assign(target,{id:107,windowId:12});
+  send("loop","doc107.track");
+  send("focus","doc107.track");
+  await tick();
+  assert.deepEqual([...tabs].filter(([,p]) => p.log.length).map(([id]) => id), [107]);
+  assert.deepEqual(calls, [["window",12,"normal"],["tab",107,true],["window",12,true]]);
+});
+
+test("native disconnect alarm reopens the port and syncs snapshots", () => {
+  const {chrome, native, open} = fixture();
+  const replacement = port();
+  open();
+  chrome.runtime.connectNative = () => replacement;
+  native.disconnect();
+  chrome.alarms.onAlarm.fire({name:"reconnect"});
+  replacement.onMessage.fire({kind:"sync", v:1});
+  assert.deepEqual(replacement.log.map(m => m.kind),["hello","update"]);
+  assert.equal(replacement.log[1].media.tabId,107);
+});

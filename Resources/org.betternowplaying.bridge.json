@@ -1,0 +1,7 @@
+{
+  "name": "org.betternowplaying.bridge",
+  "description": "BetterNowPlaying local media bridge for Brave",
+  "type": "stdio",
+  "path": "/replaced/by/installer",
+  "allowed_origins": ["chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/"]
+}

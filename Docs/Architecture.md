@@ -1,0 +1,60 @@
+# Architecture
+
+## Process boundaries
+
+```text
+YouTube tab                          Brave profile                    macOS user
+HTMLMediaElement ↔ player.js ↔ MV3 service worker ↔ native host ↔ SwiftUI menu app
+                              Tabs and Windows      stdio         Unix socket
+```
+
+The browser starts one helper per native port. The app owns the menu item, popover and a Unix socket. It can launch before Brave and stay open across browser restarts. No process polls the tab strip, runs an HTTP server or alters the system Now Playing controller.
+
+## Browser side
+
+- `Extension/player.js` runs in an isolated world. It listens for playback, waiting, seeking, rate, document navigation and player replacement events. A mutation observer reads changes to the reflected `loop` attribute. The only repeat operation sets `HTMLMediaElement.loop`. The browser performs the wrap in the media pipeline, even if a background tab’s JavaScript timers are throttled.
+- Metadata comes from site elements, Media Session metadata and the document title. YouTube Music uses its player bar. A bounded canvas operation samples an already loaded cover or frame at 192 × 192. Unreadable or blank images fall back to the app’s local tile. Each successful thumbnail travels separately from time updates.
+- The declarative content script handles future navigations. On installation or extension update, the worker queries just the manifest’s three URL patterns and attaches the script to completed, loaded tabs. An isolated-world guard prevents duplicate listeners. The extension excludes incognito, child frames, discarded tabs during installation and other origins.
+- `Extension/worker.js` gets tab, window and document IDs from the browser’s port sender. One tab owns one live player port. The worker keys commands by document ID and a random per-track token. The page’s video key stays in the content script. Removing or replacing a tab drops its source. A late disconnect from an older port cannot erase a new owner.
+- An active [native messaging connection](https://developer.chrome.com/docs/extensions/develop/concepts/service-workers/lifecycle) keeps the worker alive. Lost native connections retry with backoff. A one-shot alarm survives suspension when no host is available. On worker loss the page ports reconnect and republish. Browser startup creates a fresh native connection.
+
+## Exact tab routing
+
+A focus command is routed to the original profile’s native connection. The worker verifies the document and token, then calls [tabs.get](https://developer.chrome.com/docs/extensions/reference/api/tabs) for the selected tab’s current window ID. The original window ID is included for context and may be stale after a drag. The worker restores only a minimized window, selects the tab with `tabs.update`, requests focus with [windows.update](https://developer.chrome.com/docs/extensions/reference/api/windows), and verifies the current tab and window. It retries once if the tab moved. It never creates a replacement tab or looks up a title or tab index.
+
+The host announces its browser parent PID. The app verifies the bundle identifier and can cooperate with foreground activation after a successful focus acknowledgement. With multiple running Brave processes it avoids guessing which one to activate. A failed or timed-out request displays an error.
+
+## Local protocol
+
+The [Chromium Native Messaging protocol](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) prefixes UTF-8 JSON with a native-endian UInt32 byte count. The Unix stream uses identical framing. Both Swift endpoints reject empty and oversized frames and handle short reads, partial writes and EOF. The local cap is 256 KiB per frame. Every message uses `v: 1`.
+
+| Direction | Kind | Meaning |
+| --- | --- | --- |
+| Host → app | `browser` | Local parent PID for activation assistance |
+| App → worker | `sync` | Request a new handshake and current snapshots |
+| Worker → app | `hello` | Ready, including when no media exists |
+| Worker → app | `update` | Current media ID, tab/window IDs, title, artist, service, transport capabilities, loop state, timing, rate and activity |
+| Worker → app | `artwork` | Matching media ID and base64 JPEG, below 128,000 characters |
+| Worker → app | `remove` | Invalidate just this media ID |
+| App → worker | `command` | Request UUID, action, media ID, tab ID, window ID and optional numeric value |
+| Worker → app | `result` | Matching request UUID with optional human-readable error |
+
+Actions are `play`, `pause`, `previous`, `next`, `seek` (seconds), `loop` (0 or 1), and `focus`. Explicit loop values make retries idempotent. Page updates determine displayed state. Commands expire in the UI after five seconds.
+
+`Sources/Shared/Playback.swift` scopes sessions to connection UUIDs. Automatic selection prefers playing sources, then recency. Manual selection can follow a track change within a tab. The Swift timeline interpolates progress from monotonic uptime only while visible and advancing. Playback events correct it immediately, with occasional time updates during playback.
+
+`Sources/Controller/BridgeServer.swift` keeps socket work off the UI thread. The user-private socket directory has mode 0700. Both sides compare the peer UID and executable path against the expected sibling inside the bundle. These checks assume a trusted macOS account. An attacker able to replace the app itself is outside this trust boundary. Socket loss removes only that client’s sessions. While the app is closed the helper discards incoming frames and backs off to a four-second reconnect interval. It exits on browser EOF. A new app asks for state again, including artwork.
+
+## Brave registration
+
+The installer writes the manifest to the following per-user path.
+
+```text
+~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json
+```
+
+This is intentional. [Brave’s macOS startup code](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc) points native host lookup at Chrome’s compatibility directory. On the development Mac, Brave 159.1.101.63 failed to find a test host registered only below BraveSoftware or a temporary user data directory. Registration in the location above passed the native handshake by itself. Chrome does not need to be running.
+
+The JSON uses an absolute path to `~/Applications/BetterNowPlaying.app/Contents/Helpers/BetterNowPlayingHost` after home directory expansion. Only `chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/` is allowed. The executable checks the same origin. The public [manifest key](https://developer.chrome.com/docs/extensions/reference/manifest/key) stabilizes the unpacked extension ID. No private key ships. A store release with a different key needs a coordinated origin change in the host, manifest and tests.
+
+To add another Chromium browser, configure its host registration path, bundle ID and activation logic. Keep connection-scoped routing. For another media provider, extend the restricted origin list and implement a player adapter with metadata, identity and control mappings. The Swift transport can remain unchanged.

@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "BetterNowPlaying",
+  "version": "1.0.1",
+  "description": "Control YouTube and YouTube Music from BetterNowPlaying in the macOS menu bar.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwdQIC3GOk94ROV7IiKJyFqcFDhj8AppVj8CWSE46pCbfdBaBe24fx4Kvfw62aPRmNo3w4lQ3VOd8fRgrMkFlIkWnM8BTDb6LWIKwd0pEOWcaqPqve/vtdDKaRW9nu80MXrk7OqztzcrNfYhK0zTrwU/dw+UNlcEp5nxFovAojsaU9e+4lmOukD0E4fULRQWt7uPhEZ7rNE4DtalU+3beL4mH6QkmlQevhcACga3+0Qteqm4CVq0oYuOxC0GwafCXrV5o+8sXtjQ6o/ogKY/M92WFxTcZZKkhs494JZmklElaJXxtr5ROqiCL3Hv/smBC5m0D0izZY69ROeqqHXblnQIDAQAB",
+  "permissions": ["nativeMessaging", "alarms", "scripting"],
+  "host_permissions": ["https://www.youtube.com/*", "https://music.youtube.com/*", "https://m.youtube.com/*"],
+  "background": { "service_worker": "worker.js" },
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*", "https://music.youtube.com/*", "https://m.youtube.com/*"],
+    "js": ["player.js"],
+    "run_at": "document_idle"
+  }],
+  "incognito": "not_allowed"
+}

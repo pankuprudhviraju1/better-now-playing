@@ -1,0 +1,47 @@
+# Troubleshooting
+
+## The play circle is missing
+
+Open `~/Applications/BetterNowPlaying.app` from Spotlight or Finder. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
+
+## The popup says “Brave is offline” or “Connect Brave”
+
+1. Launch stable Brave Browser. Open `brave://extensions/` in the same profile as the video and make sure BetterNowPlaying is enabled. Use **Load unpacked** with the installed `Extension` directory if the card is absent.
+2. Confirm that the ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. A different ID cannot use the registered host. Keep the public key from the repository’s manifest when developing locally.
+3. Run the following checks. The first command should print the absolute path to the helper inside the installed bundle. The next two commands should exit successfully.
+
+   ```sh
+   manifest="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json"
+   plutil -extract path raw "$manifest"
+   test -x "$(plutil -extract path raw "$manifest")"
+   codesign --verify --deep --strict "$HOME/Applications/BetterNowPlaying.app"
+   ```
+
+4. If a file is missing, quit the app and rerun `Scripts/install.sh`. Launch the installed copy, then reload only BetterNowPlaying in Brave. Allow a few seconds for the connection. The extension has a longer retry delay after repeated failures.
+5. For technical diagnostics, open the extension’s service worker inspector from its card and inspect `connectionError`. A missing host points to the registration or executable path. A forbidden host points to an ID mismatch or managed policy. The host expects framed data on stdin, so launching it manually without the correct extension origin will fail.
+
+Brave for macOS uses a [Chrome compatibility path](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc). The app does not require a running copy of Chrome. If your Mac is managed, follow the organization’s extension policy. No security settings need to be disabled.
+
+## The popup says “Nothing playing”
+
+The connection is working. Start a video in a regular Brave tab on www.youtube.com or music.youtube.com. Allow the extension access to the corresponding site. Wait for the actual player to load after ads. If the page was discarded, still loading or had site access withheld during installation, visit it and refresh once. The controller deliberately ignores third-party embeds and private windows.
+
+## The wrong source is displayed
+
+The stack menu lists open players, including paused ones. Choose the desired entry to pin it. The two numbers are window ID and tab ID, which distinguish identical titles. Choose **Automatic** to follow the most recently started player again. A browser restart creates new IDs and clears pins. A closed tab will never be reopened to satisfy a stale click.
+
+## A command does nothing
+
+- Start playback once on the site if Brave is blocking autoplay. A new tab may require a user gesture even when other tabs are already playing.
+- Previous and Next depend on enabled controls in the website’s player. Try a normal playlist with more than one item. A site update may change button selectors.
+- Live broadcasts without a finite duration cannot be scrubbed. YouTube can also restrict seeking during ads or buffering.
+- Repeat controls the current HTML media element. A playlist or YouTube Music’s queue repeat setting may behave independently. If a new track replaces the element, check the green icon again.
+- If the tab closed, was discarded or navigated while the popup was open, choose the new source. If the connection stopped responding, reload the extension and reopen the menu app.
+
+## Artwork is a generic tile
+
+A readable video frame or cover must already be available in the tab. Protected streams, cross-origin images, audio-only tracks and dark opening frames may prevent a usable capture. The extension never downloads a substitute. This does not prevent playback control.
+
+## Login or startup issues
+
+Use the installed bundle. macOS can require approval in System Settings → General → Login Items. When moving the app or changing its signature, disable login before updating and re-enable it afterward. If a second app copy is running, quit the extra copy and reopen the installed one. For a fresh build, confirm that `xcode-select -p` and `swift --version` work before running the installer.
