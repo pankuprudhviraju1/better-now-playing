@@ -1,0 +1,28 @@
+BetterNowPlaying for macOS
+Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
+
+1. Drag BetterNowPlaying to Applications, then eject this disk image.
+   If updating, quit the previous app first and replace it in the same folder.
+
+2. Open BetterNowPlaying from Applications. Find the play circle in your
+   menu bar. The app prepares the Brave helper and extension on this Mac.
+
+3. Click Copy Folder Path in the setup panel. In Brave, go to
+   brave://extensions/ and turn on Developer mode. Click Load unpacked.
+   Press Shift–Command–G, paste the path and press Return. Click Select.
+
+   If you prefer, enter the following path directly in the folder picker.
+   ~/Library/Application Support/BetterNowPlaying/Extension
+
+   If the extension is already installed, click its Reload button instead.
+
+4. Play a video on YouTube. Click the menu bar play circle to see the
+   controls. Click Repeat to loop, or the artwork to return to the tab.
+
+This community build has an ad hoc signature and has not been notarized
+by Apple. macOS may block it. If you trust the download and have checked
+its integrity, see Apple’s guidance at https://support.apple.com/102445
+for the per-app approval option. Leave Gatekeeper enabled.
+
+Help and updates
+https://github.com/pankuprudhviraju1/better-now-playing

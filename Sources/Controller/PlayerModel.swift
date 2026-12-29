@@ -30,9 +30,11 @@ final class PlayerModel: ObservableObject {
         NSRunningApplication.runningApplications(withBundleIdentifier: "com.brave.Browser").first
     }
 
+    let applicationSupport = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent("Library/Application Support")
+
     var extensionURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/BetterNowPlaying/Extension")
+        BraveSetup(app: Bundle.main.bundleURL, support: applicationSupport).extensionURL
     }
 
     func start() {

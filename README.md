@@ -4,30 +4,30 @@ A native macOS menu bar controller for YouTube and YouTube Music in Brave. Click
 
 The app uses SwiftUI, AppKit and a Manifest V3 extension. All controller traffic stays on the Mac. There are no service accounts, dependencies to install at runtime, background daemons or external media services.
 
-## Install from source
+## Download for Mac
 
-Use macOS 13 or newer, a recent stable Brave Browser and Swift 5.9 or newer. The build uses Apple's Command Line Tools or Xcode, including `swift`, `iconutil`, `plutil` and `codesign`. Open `Package.swift` in Xcode to edit the project. The packaging script creates the bundle used at runtime.
+**[Download BetterNowPlaying for macOS](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest/download/BetterNowPlaying-macOS-universal.dmg)** · [Release notes and checksum](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest)
 
-1. Clone the project in Terminal and run the per-user installer. If you already have the source, open its directory and start with `Scripts/install.sh`.
+The universal disk image includes the app, Brave extension and native helper. It targets macOS 13 or later on Apple silicon and Intel. You need Brave Browser. No Terminal, Xcode or source build is required.
 
-   ```sh
-   git clone https://github.com/pankuprudhviraju1/better-now-playing.git
-   cd better-now-playing
-   Scripts/install.sh
-   open "$HOME/Applications/BetterNowPlaying.app"
-   ```
+1. Open the downloaded DMG and drag **BetterNowPlaying** to **Applications**.
+2. Eject the disk image. Open BetterNowPlaying from Applications. A play circle appears in the menu bar.
+3. Follow the one-time Brave setup below.
 
-2. Open `brave://extensions/` in the profile you use for playback. Enable **Developer mode** and choose **Load unpacked**.
-3. Press **Shift–Command–G** in the folder picker, paste the following path and press Return. Click **Select**.
+> **First launch** — This build is ad hoc signed and has not been notarized by Apple. macOS may block it. If you have verified the download and trust its source, see [Apple’s guidance on opening an app](https://support.apple.com/en-us/102445) for the per-app **Open Anyway** option in System Settings → Privacy & Security. Leave Gatekeeper enabled. Managed Macs may restrict this option.
+
+## Connect Brave once
+
+1. Click the play circle in the menu bar. If needed, choose **Set up extension…**, then **Copy Folder Path**.
+2. In Brave, go to `brave://extensions/`. Turn on **Developer mode** and click **Load unpacked**.
+3. Press **Shift–Command–G**, paste the folder path and press Return. Click **Select**. You can also enter the path directly.
 
    ```text
    ~/Library/Application Support/BetterNowPlaying/Extension
    ```
 
-4. Confirm that **BetterNowPlaying** is on. Its extension ID should be `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for additional regular profiles if needed.
-5. Start a video in Brave. Click the filled play circle in the macOS menu bar. Already loaded YouTube pages are picked up at installation when Brave permits site access. If a tab was still loading, refresh it once.
-
-For a local build without installation, run `Scripts/build.sh`. The result is `dist/BetterNowPlaying.app`. Run `Scripts/install.sh --built` to install that build and register its native host. `Scripts/package.sh` creates a source archive and a local macOS archive with the app bundle in `dist/`. Local builds use an ad hoc signature. Rebuild from reviewed source on another Mac. Public binary releases need Developer ID signing and notarization.
+4. Confirm that **BetterNowPlaying** is enabled. The extension ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for each additional regular profile.
+5. Start a video in Brave. Click the menu bar play circle to control it. If a tab was still loading during installation, refresh that tab once.
 
 ## Use the controller
 
@@ -48,6 +48,19 @@ Only top-level HTTPS pages on `www.youtube.com`, `m.youtube.com` and `music.yout
 
 The controller reads media metadata, playback state and a small thumbnail from already decoded pixels. It never requests thumbnail URLs or sends data to a server. A generic tile appears if pixels are unavailable or protected. Metadata is kept in memory. A user gesture in Brave may be necessary before a new video can play. YouTube Music queue repeat and the current HTML media element’s loop setting can be independent.
 
+## Build from source
+
+Developers can use Swift 5.9 or newer and Apple's Command Line Tools or Xcode. Open `Package.swift` in Xcode to edit the project. To install from a checkout, run the following commands and then [connect Brave](#connect-brave-once).
+
+```sh
+git clone https://github.com/pankuprudhviraju1/better-now-playing.git
+cd better-now-playing
+Scripts/install.sh
+open "$HOME/Applications/BetterNowPlaying.app"
+```
+
+`Scripts/build.sh` builds for the current Mac in `dist/BetterNowPlaying.app`. Use `Scripts/install.sh --built` to install it. `Scripts/package.sh` creates local source and build archives. `Scripts/release.sh` compiles both Mac architectures, verifies the bundled helper, mounts and checks the disk image and creates `dist/SHA256SUMS.txt`. The script uses ad hoc signatures. Developer ID distribution and Apple notarization require a separate signing process.
+
 ## Develop and test
 
 ```sh
@@ -62,8 +75,15 @@ The test suite uses Node.js 18+ and Swift. Integration checks additionally use F
 
 ## Update or uninstall
 
-For updates, quit the menu app, run `Scripts/install.sh` again and reopen the installed app. Click the refresh arrow on BetterNowPlaying at `brave://extensions/`. The installed extension directory is managed by the script, so make changes in the project’s `Extension/` directory.
+**Update a downloaded app** by quitting BetterNowPlaying, replacing the existing app in the same Applications folder and launching it again. Click Reload on the extension at `brave://extensions/` after an update. Keep just one installed copy.
 
-To uninstall, turn off **Open at Login**, quit BetterNowPlaying, remove its extension from each Brave profile, then run `Scripts/uninstall.sh`. The script removes the installed app, its matching manifest, the managed extension copy and the icon preference. It leaves your source tree and other browser settings alone. Developer mode can be turned off if you no longer use any unpacked extensions.
+**Uninstall a downloaded app** by turning off **Open at Login**, quitting BetterNowPlaying and removing the extension in each Brave profile. Move BetterNowPlaying from Applications to the Trash. Use Shift–Command–G in Finder to remove these two per-user items if present.
+
+- `~/Library/Application Support/BetterNowPlaying`
+- `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json`
+
+Leave other files in NativeMessagingHosts alone. Brave uses the Chrome compatibility directory on macOS.
+
+**Source installations** use `Scripts/install.sh` to update and `Scripts/uninstall.sh` to uninstall. Quit the app first. Turn off **Open at Login** and remove the extension before uninstalling. The installer manages the extension copy, so edit the project’s `Extension/` directory when developing.
 
 [Architecture and protocol](Docs/Architecture.md) · [Troubleshooting](Docs/Troubleshooting.md) · [MIT license](LICENSE)

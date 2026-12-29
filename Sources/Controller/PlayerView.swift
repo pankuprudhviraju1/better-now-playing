@@ -8,6 +8,7 @@ struct PlayerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ViewState private var hovering = false
     @ViewState private var confirmHide = false
+    @ViewState private var copiedPath = false
     private var selected: Session? { model.library.selected }
 
     var body: some View {
@@ -79,7 +80,7 @@ struct PlayerView: View {
         if FileManager.default.fileExists(atPath: folder.appendingPathComponent("manifest.json").path) {
             NSWorkspace.shared.activateFileViewerSelecting([folder])
         } else {
-            model.alert("Run Scripts/install.sh from the project folder to install the Brave extension files.")
+            model.alert("Reopen BetterNowPlaying from Applications to restore the extension files.")
         }
     }
 
@@ -190,7 +191,7 @@ struct PlayerView: View {
                 "Open Brave to connect to the BetterNowPlaying extension."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            if !linked {
+            if !linked && model.bridgeIssue == nil {
                 if !model.braveRunning, let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.brave.Browser") {
                     Button("Open Brave") { NSWorkspace.shared.openApplication(at: url, configuration: .init()) }
                         .buttonStyle(.borderedProminent)
@@ -198,10 +199,17 @@ struct PlayerView: View {
                 Button(model.setup ? "Hide setup" : "Set up extension…") { model.setup.toggle() }
                     .buttonStyle(.link)
                 if model.setup {
-                    Text("1. Open brave://extensions in Brave.\n2. Enable Developer mode and click Load unpacked.\n3. Choose the Extension folder, then reload open YouTube tabs.")
+                    Text("1. Open brave://extensions in Brave.\n2. Enable Developer mode and click Load unpacked.\n3. Press ⇧⌘G, paste the folder path and press Return. Click Select.")
                         .font(.callout).frame(maxWidth: .infinity, alignment: .leading)
                         .lineSpacing(3).fixedSize(horizontal: false, vertical: true)
-                    Button("Show Extension in Finder") { revealExtension() }
+                    HStack {
+                        Button(copiedPath ? "Path Copied" : "Copy Folder Path") {
+                            NSPasteboard.general.clearContents()
+                            copiedPath = NSPasteboard.general.setString(model.extensionURL.path, forType: .string)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { copiedPath = false }
+                        }.buttonStyle(.borderedProminent)
+                        Button("Show in Finder") { revealExtension() }
+                    }
                 }
             }
         }.padding(.horizontal, 9).padding(.bottom, 12).frame(maxWidth: .infinity)

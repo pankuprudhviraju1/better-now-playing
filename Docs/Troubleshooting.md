@@ -1,8 +1,14 @@
 # Troubleshooting
 
+## Installing the download
+
+Open the DMG and drag the app into Applications. Eject the disk image and launch the installed app. If macOS says the developer cannot be verified, review the [release notes](https://github.com/pankuprudhviraju1/better-now-playing/releases/latest) and [Apple’s guidance](https://support.apple.com/en-us/102445). Approval can be restricted by an administrator. Keep macOS security protections enabled. If macOS reports damage, malware or a revoked signature, stop and discard the download.
+
+If the app cannot prepare Brave support, check that your account can write to its Application Support directory. Back up any unrelated files before resolving a conflict in the extension folder or native host registration. Quit other copies of the app. Reopen the installed app and reload the extension in Brave.
+
 ## The play circle is missing
 
-Open `~/Applications/BetterNowPlaying.app` from Spotlight or Finder. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
+Open BetterNowPlaying from Applications or Spotlight. The source installer uses `~/Applications`. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
 
 ## The popup says “Brave is offline” or “Connect Brave”
 
@@ -14,10 +20,11 @@ Open `~/Applications/BetterNowPlaying.app` from Spotlight or Finder. The app liv
    manifest="$HOME/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json"
    plutil -extract path raw "$manifest"
    test -x "$(plutil -extract path raw "$manifest")"
-   codesign --verify --deep --strict "$HOME/Applications/BetterNowPlaying.app"
+   helper="$(plutil -extract path raw "$manifest")"
+   codesign --verify --deep --strict "${helper%/Contents/Helpers/BetterNowPlayingHost}"
    ```
 
-4. If a file is missing, quit the app and rerun `Scripts/install.sh`. Launch the installed copy, then reload only BetterNowPlaying in Brave. Allow a few seconds for the connection. The extension has a longer retry delay after repeated failures.
+4. If a file is missing, quit the app, launch the installed copy to restore it, then reload only BetterNowPlaying in Brave. Allow a few seconds for the connection. The extension has a longer retry delay after repeated failures.
 5. For technical diagnostics, open the extension’s service worker inspector from its card and inspect `connectionError`. A missing host points to the registration or executable path. A forbidden host points to an ID mismatch or managed policy. The host expects framed data on stdin, so launching it manually without the correct extension origin will fail.
 
 Brave for macOS uses a [Chrome compatibility path](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc). The app does not require a running copy of Chrome. If your Mac is managed, follow the organization’s extension policy. No security settings need to be disabled.

@@ -47,7 +47,9 @@ Actions are `play`, `pause`, `previous`, `next`, `seek` (seconds), `loop` (0 or 
 
 ## Brave registration
 
-The installer writes the manifest to the following per-user path.
+The disk image contains a self-contained app. On launch, `Sources/Shared/BraveSetup.swift` compares the bundled extension files with the managed per-user copy and repairs missing or changed files. The extension path stays stable between app updates. The app uses the existing host template to register the absolute helper path in the current bundle. It refuses an unmanaged extension directory or a conflicting host manifest. A copy launched from a read-only volume prompts the user to move the app first.
+
+Both the app and the source installer use the following per-user manifest path.
 
 ```text
 ~/Library/Application Support/Google/Chrome/NativeMessagingHosts/org.betternowplaying.bridge.json
@@ -55,6 +57,6 @@ The installer writes the manifest to the following per-user path.
 
 This is intentional. [Brave’s macOS startup code](https://github.com/brave/brave-core/blob/master/app/brave_main_delegate.cc) points native host lookup at Chrome’s compatibility directory. On the development Mac, Brave 159.1.101.63 failed to find a test host registered only below BraveSoftware or a temporary user data directory. Registration in the location above passed the native handshake by itself. Chrome does not need to be running.
 
-The JSON uses an absolute path to `~/Applications/BetterNowPlaying.app/Contents/Helpers/BetterNowPlayingHost` after home directory expansion. Only `chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/` is allowed. The executable checks the same origin. The public [manifest key](https://developer.chrome.com/docs/extensions/reference/manifest/key) stabilizes the unpacked extension ID. No private key ships. A store release with a different key needs a coordinated origin change in the host, manifest and tests.
+The JSON points to `Contents/Helpers/BetterNowPlayingHost` inside the installed app, normally in `/Applications` for the disk image and `~/Applications` for source installs. Only `chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/` is allowed. The executable checks the same origin. The public [manifest key](https://developer.chrome.com/docs/extensions/reference/manifest/key) stabilizes the unpacked extension ID. No private key ships. A store release with a different key needs a coordinated origin change in the host, manifest and tests.
 
 To add another Chromium browser, configure its host registration path, bundle ID and activation logic. Keep connection-scoped routing. For another media provider, extend the restricted origin list and implement a player adapter with metadata, identity and control mappings. The Swift transport can remain unchanged.

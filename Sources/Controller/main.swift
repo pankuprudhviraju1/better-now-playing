@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Shared
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let model = PlayerModel()
@@ -7,7 +8,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var item: NSStatusItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let appURL = Bundle.main.bundleURL
+        if appURL.path.contains("/AppTranslocation/") ||
+           (try? appURL.resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) == true {
+            let alert = NSAlert()
+            alert.messageText = "Move BetterNowPlaying to Applications"
+            alert.informativeText = "Drag the app to Applications in Finder, then open it from there so Brave can find its helper."
+            alert.runModal()
+            NSApp.terminate(nil)
+            return
+        }
         model.start()
+        var needsSetup = false
+        if model.bridgeIssue == nil {
+            let setup = BraveSetup(app: appURL, support: model.applicationSupport)
+            do {
+                needsSetup = try setup.prepare()
+            } catch BraveSetup.Failure.unmanagedExtension {
+                model.bridgeIssue = "An existing Extension folder is in the way. Back it up before reopening the app."
+            } catch BraveSetup.Failure.unrelatedHost {
+                model.bridgeIssue = "A different host registration already exists. Check the troubleshooting guide."
+            } catch {
+                model.bridgeIssue = "Couldn’t install Brave support. Check access to Application Support and reopen the app."
+            }
+        }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
             let image = NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "BetterNowPlaying")
@@ -29,6 +53,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popup.behavior = .transient
         popup.animates = true
         popup.delegate = self
+        if model.showIcon && (needsSetup || model.bridgeIssue != nil) {
+            model.setup = needsSetup
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.popup.isShown, self.model.peers.isEmpty else { return }
+                self.toggle()
+            }
+        }
     }
 
     @objc private func toggle() {

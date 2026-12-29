@@ -68,4 +68,54 @@ for (bytes, name) in [([UInt8](arrayLiteral: 0,0,0,0), "zero"), ([0,0,8,0], "ove
     do { _ = try Frame.read(bad.fileHandleForReading.fileDescriptor); check(false, name) }
     catch { check(true, name + " rejected") }
 }
+// Use an extracted release bundle if supplied. Otherwise create a minimal
+// fixture with the real extension and host template. Never touch user settings.
+func checkFirstLaunch() throws {
+    let files = FileManager.default
+    let base = files.temporaryDirectory.appendingPathComponent("BetterNowPlaying Tests " + UUID().uuidString)
+    defer { try? files.removeItem(at: base) }
+    let support = base.appendingPathComponent("Library/Application Support")
+    let app = base.appendingPathComponent("Applications/BetterNowPlaying.app")
+    let contents = app.appendingPathComponent("Contents")
+    try files.createDirectory(at: app.deletingLastPathComponent(), withIntermediateDirectories: true)
+    if CommandLine.arguments.count == 2 {
+        try files.copyItem(at: URL(fileURLWithPath: CommandLine.arguments[1]), to: app)
+    } else {
+        let repo = URL(fileURLWithPath: files.currentDirectoryPath)
+        try files.createDirectory(at: contents.appendingPathComponent("Helpers"), withIntermediateDirectories: true)
+        try files.copyItem(at: repo.appendingPathComponent("Resources"), to: contents.appendingPathComponent("Resources"))
+        try files.copyItem(at: repo.appendingPathComponent("Extension"), to: contents.appendingPathComponent("Resources/Extension"))
+        try files.copyItem(at: repo.appendingPathComponent("Scripts/test.sh"),
+                           to: contents.appendingPathComponent("Helpers/BetterNowPlayingHost"))
+    }
+    let setup = BraveSetup(app: app, support: support)
+    check(try setup.prepare(), "first launch copies bundled support files")
+    let registration = try JSONSerialization.jsonObject(with: Data(contentsOf: setup.hostURL)) as! [String: Any]
+    check(registration["path"] as? String == contents.appendingPathComponent("Helpers/BetterNowPlayingHost").path,
+          "native host uses absolute installed path with spaces")
+    check(registration["allowed_origins"] as? [String] == ["chrome-extension://fkmmhhpihfmebddgpgfgkjbnjmnolchg/"],
+          "registration keeps the extension allowlist")
+    for file in ["manifest.json", "worker.js", "player.js"] {
+        let from = contents.appendingPathComponent("Resources/Extension/" + file)
+        let to = setup.extensionURL.appendingPathComponent(file)
+        check(files.contentsEqual(atPath: from.path, andPath: to.path), "extracted " + file)
+    }
+    check(try !setup.prepare(), "unchanged launch leaves registration alone")
+    try files.removeItem(at: setup.extensionURL.appendingPathComponent("player.js"))
+    check(try setup.prepare(), "recreate missing player script")
+    let relocated = base.appendingPathComponent("Other Location.app")
+    try files.moveItem(at: app, to: relocated)
+    let moved = BraveSetup(app: relocated, support: support)
+    check(try moved.prepare(), "repair registration after moving the app")
+    let updated = try JSONSerialization.jsonObject(with: Data(contentsOf: setup.hostURL)) as! [String: Any]
+    check(updated["path"] as? String == relocated.appendingPathComponent("Contents/Helpers/BetterNowPlayingHost").path,
+          "relocated helper path")
+    try Data("{}".utf8).write(to: setup.hostURL, options: .atomic)
+    do { try moved.prepare(); check(false, "unknown host") }
+    catch BraveSetup.Failure.unrelatedHost { check(true, "preserve unknown host registration") }
+    try files.removeItem(at: setup.extensionURL.deletingLastPathComponent().appendingPathComponent(".installed"))
+    do { try moved.prepare(); check(false, "unknown extension folder") }
+    catch BraveSetup.Failure.unmanagedExtension { check(true, "preserve unknown extension folder") }
+}
+try checkFirstLaunch()
 print("Swift checks passed:", passed)

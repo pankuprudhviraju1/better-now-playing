@@ -27,7 +27,7 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 | Environment | Verified |
 | --- | --- |
-| Automated local checks | 19 Swift checks and 12 worker tests, including the 100-tab simulation |
+| Automated local checks | 31 Swift checks and 12 worker tests, including the 100-tab simulation |
 | Real Brave with test pages | Three media tabs across two windows, switching tracks within a tab, play/pause, seeking, loop, transport button dispatch, thumbnail, minimized playback wrap, exact-window focus from another application, closing the active tab, reconnecting after native controller and browser restarts, forced service worker shutdown and recovery, and Music player bar controls |
 | Real Brave with a live YouTube video | Title, channel, duration, local frame, playback, seeking both ways, loop on/off, page-side loop changes, wrap while minimized and exact foreground tab selection |
 | Installed app and extension | Connection, empty state, detection of two already-open YouTube players, visible loop status, playback wrapping to the start, metadata changing between videos, and selecting the playing tab by clicking the media row |
@@ -36,7 +36,17 @@ Tested with macOS 27.3 on Apple Silicon, Swift 6.4.4, Brave 159.1.101.63 and Nod
 
 Live YouTube Music, actual 100-tab stress, login after a full logout, and every possible macOS Spaces or full-screen configuration remain manual checks. A local fixture cannot validate the current YouTube Music site or its queue behavior.
 
+## Disk image checks
+
+`Scripts/release.sh` compiles the app and native helper for arm64 and x86_64. It checks each slice, verifies the bundle signature before and after mounting the DMG, then copies the mounted app into an isolated temporary directory and runs the registration code with a temporary Application Support directory. The tests check the absolute helper path, extension files, origin allowlist, repeat launch, missing-file recovery, relocation and conflicts. The script verifies the SHA-256 checksum in `dist/`.
+
+The current DMG was built on Apple silicon. The Intel slice was verified structurally. Runtime testing on an Intel Mac and first launch of a quarantined download on a separate Mac remain manual checks.
+
 ## Manual release checklist
+
+- [ ] On a clean Mac, download the DMG in a browser. Drag the app to Applications, eject the image and launch the copied app. Check the setup panel without any developer tools installed.
+- [ ] Follow **Copy Folder Path** and **Load unpacked** in Brave. Confirm playback after closing the disk image and restarting the app.
+- [ ] Repeat on Intel and Apple silicon, and on the oldest supported macOS version.
 
 - [ ] Launch the app with Brave quit. Verify the offline message and **Open Brave**.
 - [ ] Disable only BetterNowPlaying at `brave://extensions/`. Check setup guidance, then enable it again. Confirm the empty state with no media tabs.
