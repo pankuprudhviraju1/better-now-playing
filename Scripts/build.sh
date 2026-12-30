@@ -44,7 +44,7 @@ iconutil -c icns .build/AppIcon.iconset -o "$app/Contents/Resources/AppIcon.icns
 cp .build/LionTemplate.png "$app/Contents/Resources/"
 cp Resources/Info.plist "$app/Contents/"
 cp Resources/org.betternowplaying.bridge.json LICENSE "$app/Contents/Resources/"
-cp Extension/{player.js,worker.js,manifest.json,icon16.png,icon32.png,icon48.png,icon128.png} "$app/Contents/Resources/Extension/"
+cp Extension/{player.js,reels.js,worker.js,manifest.json,icon16.png,icon32.png,icon48.png,icon128.png} "$app/Contents/Resources/Extension/"
 codesign --force --sign - "$helper"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"

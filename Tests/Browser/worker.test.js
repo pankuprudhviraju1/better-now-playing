@@ -69,7 +69,9 @@ test("stable extension identity and explicit host allowlist", () => {
   assert.equal(host.name,"org.betternowplaying.bridge");
   assert.deepEqual(host.allowed_origins,["chrome-extension://" + id + "/"]);
   assert.ok(fs.readFileSync("Sources/Bridge/main.swift","utf8").includes(host.allowed_origins[0]));
-  assert.deepEqual(manifest.host_permissions,manifest.content_scripts[0].matches);
+  assert.deepEqual(manifest.host_permissions,["https://www.youtube.com/*", "https://music.youtube.com/*",
+    "https://m.youtube.com/*","https://www.instagram.com/*"]);
+  assert.deepEqual(manifest.host_permissions,manifest.content_scripts.flatMap(s => s.matches));
   assert.deepEqual(manifest.permissions.sort(),["alarms","nativeMessaging","scripting"]);
 });
 test("verified sender overrides content-supplied IDs", () => {
@@ -119,10 +121,13 @@ test("worker startup respects private access and skips discarded, loading and co
   assert.equal(manifest.incognito,"spanning");
   const tabs = [{id:107,status:"complete"},{id:108,status:"complete"},{id:109,status:"loading"},
     {id:110,discarded:true,status:"complete"},{id:111,incognito:true,status:"complete"}];
+  for (const tab of tabs) tab.url = "https://www.youtube.com/watch?v=test";
+  tabs.push({id:112,url:"https://www.instagram.com/reels/",status:"complete"});
   for (const allowPrivate of [false,true]) {
     const {open,injected} = fixture({tabs,allowPrivate});
     open();
     await tick();
+    assert.deepEqual(injected.pop(),[112,"reels.js"]);
     assert.deepEqual(injected,allowPrivate ? [[108,"player.js"],[111,"player.js"]] : [[108,"player.js"]]);
   }
 });
@@ -205,4 +210,23 @@ test("Shorts shortcuts only route to one eligible PiP document", () => {
   chrome.commands.onCommand.fire("next-short");
   assert.equal(normal.log.length,0);
   for (const shortcut of Object.values(manifest.commands)) assert.equal(shortcut.suggested_key,undefined);
+});
+
+test("only Instagram can report a Reel and shortcuts require one floating player", () => {
+  const {chrome,open,native,target} = fixture();
+  open("fake","https://www.instagram.com.example.org/reels/");
+  assert.equal(native.log.length,1);
+  const player = open("ig","https://www.instagram.com/reels/");
+  player.onMessage.fire({kind:"state",token:"r",state:{shorts:true,inPiP:true,next:true}});
+  assert.equal(native.log.at(-1).media.reel,true);
+  assert.equal(native.log.at(-1).media.shorts,false);
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(player.log.at(-1).token,"r");
+  target.id = 108;
+  const other = open("yt");
+  other.onMessage.fire({kind:"state",token:"s",state:{reel:true,shorts:true,inPiP:true,next:true}});
+  assert.equal(native.log.at(-1).media.reel,false);
+  chrome.commands.onCommand.fire("next-short");
+  assert.equal(player.log.length,1);
+  assert.equal(other.log.length,0);
 });

@@ -103,12 +103,12 @@ func reply(_ input: String) {
     }
     let sessions: [[String: Any]] = model.library.sessions.map {
         ["id": $0.media.id, "title": $0.media.title, "tab": $0.media.tabId, "window": $0.media.windowId,
-         "shorts": $0.media.isShort, "pip": $0.media.inPiP == true, "pipWidth": $0.media.pipWidth ?? -1,
+         "shorts": $0.media.isShort, "reel": $0.media.isReel, "pip": $0.media.inPiP == true, "pipWidth": $0.media.pipWidth ?? -1,
          "pipHeight": $0.media.pipHeight ?? -1, "incognito": $0.media.isPrivate, "loop": $0.media.loop, "playing": $0.media.playing, "art": $0.artwork != nil,
          "position": $0.media.position, "duration": $0.media.duration]
     }
     let panels: [[String: Any]] = shorts.testPanels.map { panel in
-        ["visible": panel.isVisible, "enabled": (panel.contentView as? NSButton)?.isEnabled == true,
+        ["label": panel.contentView?.toolTip ?? "", "visible": panel.isVisible, "enabled": (panel.contentView as? NSButton)?.isEnabled == true,
          "x": panel.frame.minX, "y": panel.frame.minY, "key": panel.canBecomeKey]
     }
     let edge = ShortsLayout.edgeFrames(within: NSScreen.main!.visibleFrame.insetBy(dx: 4, dy: 4))

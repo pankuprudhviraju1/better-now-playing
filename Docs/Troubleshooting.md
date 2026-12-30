@@ -37,7 +37,7 @@ Brave for macOS uses a [Chrome compatibility path](https://github.com/brave/brav
 
 ## The popup says “Nothing playing”
 
-The connection is working. Start a video in a regular Brave tab on www.youtube.com or music.youtube.com. Allow the extension access to the corresponding site. Wait for the actual player to load after ads. If the page was discarded, still loading or had site access withheld during installation, visit it and refresh once. The controller ignores third-party embeds.
+The connection is working. Start a video in a regular Brave tab on www.youtube.com, music.youtube.com or www.instagram.com/reels/. Allow the extension access to the corresponding site. Wait for the actual player to load after ads. If the page was discarded, still loading or had site access withheld during installation, visit it and refresh once. The controller ignores third-party embeds.
 
 ## Private videos are missing
 
@@ -47,9 +47,15 @@ The connection is working. Start a video in a regular Brave tab on www.youtube.c
 
 To stop showing private players, turn off **Allow in Private**. LionPlay does not save a history of closed players.
 
+## Instagram Reels (beta)
+
+Check that LionPlay and its Brave extension are both at least 1.4.0. After an upgrade, launch the new app, reload the extension, review the Instagram permission and open [Reels](https://www.instagram.com/reels/) in Brave. Sign in if Instagram asks. Use the **PiP** button on the video itself. If you opened a Reel from a message, try the full feed. A single post may have no adjacent videos.
+
+If the floating video pauses, move the pointer over it and press **Play**. If the site suspends playback, start the Reel in its original tab. Closing or reloading that tab ends PiP. The button requires Document Picture in Picture and an eligible video. A site layout change can affect whether LionPlay recognizes the scrolling feed.
+
 ## Shorts arrows are missing
 
-Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.2.0 or newer at `brave://extensions/`. LionPlay 1.3.0 uses the existing 1.2.0 extension. In a private window, also check **Allow in Private**.
+Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. Check **… → Show Shorts & Reels Arrows in PiP** and the extension version at `brave://extensions/`. In a private window, also check **Allow in Private**.
 
 If macOS stops reporting the PiP window position, look for the two buttons halfway down the right edge of the display. They reattach when LionPlay locates the window.
 

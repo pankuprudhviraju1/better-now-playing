@@ -43,11 +43,23 @@ public struct Media: Decodable {
     public let windowId: Int
     public let music: Bool
     public let shorts: Bool?
+    public let reel: Bool?
     public let inPiP: Bool?
     public let pipWidth: Int?
     public let pipHeight: Int?
     public var isShort: Bool { shorts == true && !music }
-    public var isFloatingShort: Bool { isShort && inPiP == true }
+    public var isReel: Bool { reel == true && !music }
+    public var isVertical: Bool { isShort || isReel }
+    public var isFloatingShort: Bool { isVertical && inPiP == true }
+    public var sourceName: String {
+        if isReel { return "Instagram Reels" }
+        if isShort { return "YouTube Shorts" }
+        return music ? "YouTube Music" : "YouTube"
+    }
+    public func stepLabel(_ direction: Action) -> String {
+        let label = direction == .previous ? "Previous" : "Next"
+        return label + (isReel ? " Reel" : isShort ? " Short" : "")
+    }
     // Older extensions omit this field and only support regular windows.
     public let incognito: Bool?
     public var isPrivate: Bool { incognito == true }

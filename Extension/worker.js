@@ -75,9 +75,10 @@ function forget(tabId, source = sources.get(tabId)) {
 
 chrome.runtime.onConnect.addListener(port => {
   const sender = port.sender;
+  const instagram = sender.url?.startsWith("https://www.instagram.com/");
   if (port.name !== "player" || sender.id !== chrome.runtime.id || !sender.tab ||
       sender.frameId !== 0 || !sender.documentId ||
-      !/^https:\/\/(www|m|music)\.youtube\.com\//.test(sender.url)) {
+      !instagram && !/^https:\/\/(www|m|music)\.youtube\.com\//.test(sender.url)) {
     port.disconnect();
     return;
   }
@@ -99,7 +100,8 @@ chrome.runtime.onConnect.addListener(port => {
       const {token, state} = message;
       const id = sender.documentId + "." + token;
       if (id !== source.media?.id) source.jpeg = null;
-      source.media = {...state, id, tabId, windowId: source.windowId, incognito: incognito === true};
+      source.media = {...state, reel: instagram, shorts: !instagram && state.shorts === true,
+        music: !instagram && state.music === true, id, tabId, windowId: source.windowId, incognito: incognito === true};
       publish(source);
     }
     if (message.kind === "art" && source.media?.id === sender.documentId + "." + message.token &&
@@ -166,7 +168,7 @@ async function handle(message) {
 chrome.commands.onCommand.addListener(name => {
   const action = name === "previous-short" ? "previous" : name === "next-short" ? "next" : null;
   if (!action) return;
-  const players = [...sources.values()].filter(s => s.media?.shorts && s.media.inPiP);
+  const players = [...sources.values()].filter(s => s.media?.inPiP && (s.media.shorts || s.media.reel));
   if (players.length !== 1 || !players[0].media[action]) return;
   const {id, tabId} = players[0].media;
   handle({kind: "command", action, tabId, id, pipOnly: true, request: "shortcut"});
@@ -189,15 +191,18 @@ chrome.runtime.onInstalled.addListener(connect);
 // Changing private access reloads the extension without navigating existing tabs.
 // On each worker start, attach once to eligible pages that finished loading.
 async function attachOpenTabs() {
-  const patterns = chrome.runtime.getManifest().content_scripts[0].matches;
+  const {host_permissions: patterns, content_scripts: scripts} = chrome.runtime.getManifest();
   const [tabs, allowPrivate] = await Promise.all([
     chrome.tabs.query({url: patterns}),
     chrome.extension.isAllowedIncognitoAccess().catch(() => false)
   ]);
-  for (const {id, discarded, incognito, status} of tabs) {
+  for (const {id, url, discarded, incognito, status} of tabs) {
     if (discarded || (incognito && !allowPrivate) || status !== "complete" || sources.has(id)) continue;
+    // Each manifest match is an exact HTTPS origin followed by /*.
+    const script = scripts.find(s => s.matches.some(pattern => url?.startsWith(pattern.slice(0, -1))));
+    if (!script) continue;
     try {
-      await chrome.scripting.executeScript({target: {tabId: id}, files: ["player.js"]});
+      await chrome.scripting.executeScript({target: {tabId: id}, files: script.js});
     } catch { /* Tab closed, navigated away or site access was withheld. */ }
   }
 }

@@ -14,8 +14,6 @@ private final class ShortArrow: NSButton {
         isBordered = false
         title = ""
         focusRingType = .none
-        toolTip = direction == .previous ? "Previous Short" : "Next Short"
-        setAccessibilityLabel(toolTip)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -111,6 +109,7 @@ final class ShortsControls {
     private var timer: Timer?
     private var source: Session?
     private var windowID: CGWindowID?
+    private var rescan = false
     private var lastFrame: CGRect?
     private var lastMatch: TimeInterval = 0
     private var spaceChange: AnyCancellable?
@@ -157,7 +156,14 @@ final class ShortsControls {
         }
         let moved = source?.peer != session.peer || source?.media.tabId != session.media.tabId
         source = session
-        if moved { windowID = nil; lastFrame = nil }
+        if moved {
+            windowID = nil
+            lastFrame = nil
+            for arrow in [up.arrow, down.arrow] {
+                arrow.toolTip = session.media.stepLabel(arrow.direction)
+                arrow.setAccessibilityLabel(arrow.toolTip)
+            }
+        }
         up.arrow.isEnabled = session.media.previous
         down.arrow.isEnabled = session.media.next
         if moved || timer == nil { position() }
@@ -211,35 +217,54 @@ final class ShortsControls {
         #if LIONPLAY_INTEGRATION
         if testWindowMissing { windowID = nil; return nil }
         #endif
-        let options: CGWindowListOption = windowID == nil ? [.optionOnScreenOnly, .excludeDesktopElements] : .optionIncludingWindow
-        let windows = CGWindowListCopyWindowInfo(options, windowID ?? kCGNullWindowID) as? [[String: Any]] ?? []
+        let cached = rescan ? nil : windowID
+        let options: CGWindowListOption = cached == nil ? [.optionAll, .excludeDesktopElements] : .optionIncludingWindow
+        let windows = CGWindowListCopyWindowInfo(options, cached ?? kCGNullWindowID) as? [[String: Any]] ?? []
         let top = NSScreen.screens.first?.frame.maxY ?? 0
         let width = CGFloat(media.pipWidth ?? 0), height = CGFloat(media.pipHeight ?? 0)
+        func matches(_ rect: CGRect) -> Bool {
+            guard width > 0, height > 0, abs(rect.width - width) <= 3 else { return false }
+            // Document PiP reports its viewport. Brave adds a native title bar
+            // on macOS, and its outerWidth/Height can vary for privacy.
+            let extra = rect.height - height
+            return abs(extra) <= 3 || (media.isReel && (24...48).contains(extra))
+        }
         var candidates: [(CGWindowID, CGRect)] = []
+        var otherSpace: [(CGWindowID, CGRect)] = []
         for entry in windows {
             guard entry[kCGWindowOwnerPID as String] as? pid_t == pid,
                   let layer = entry[kCGWindowLayer as String] as? Int,
                   layer > NSWindow.Level.normal.rawValue, layer < NSWindow.Level.mainMenu.rawValue,
-                  entry[kCGWindowIsOnscreen as String] as? Bool == true,
                   let number = entry[kCGWindowNumber as String] as? CGWindowID,
                   let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds),
                   rect.width >= 80, rect.height >= 60 else { continue }
-            let matchesSize = abs(rect.width - width) <= 3 && abs(rect.height - height) <= 3
+            let matchesSize = matches(rect)
             // Other Brave popups can float too. A nonstandard level is trusted
             // only with a size match, or for an already identified PiP window.
             guard layer == NSWindow.Level.floating.rawValue || matchesSize || number == windowID else { continue }
             let frame = CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
-            if number == windowID { return frame }
+            // macOS can mark all of Brave's windows offscreen across Spaces.
+            // Only accept the floating layer and a matching size for that fallback.
+            if entry[kCGWindowIsOnscreen as String] as? Bool != true {
+                if matchesSize && layer == NSWindow.Level.floating.rawValue { otherSpace.append((number, frame)) }
+                continue
+            }
+            if number == cached { return frame }
             candidates.append((number, frame))
         }
         windowID = nil
-        let matching = candidates.filter { abs($0.1.width - width) <= 3 && abs($0.1.height - height) <= 3 }
+        rescan = false
+        let onscreen = candidates.filter { matches($0.1) }
+        let matching = onscreen.isEmpty ? otherSpace : onscreen
         // A script attached after PiP opened has no initial resize event.
         let possible = width > 0 && height > 0 ? matching : candidates
-        guard possible.count == 1 else { return nil }
-        windowID = possible[0].0
-        return possible[0].1
+        // Brave can retain the just-closed PiP window in another Space.
+        // Multiple records are safe for placement only at identical bounds.
+        guard let match = possible.last, possible.allSatisfy({ $0.1 == match.1 }) else { return nil }
+        rescan = possible.count > 1 || (onscreen.isEmpty && width > 0 && height > 0)
+        windowID = match.0
+        return match.1
     }
 
     #if LIONPLAY_INTEGRATION

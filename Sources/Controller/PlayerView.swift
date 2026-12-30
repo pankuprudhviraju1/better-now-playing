@@ -16,8 +16,8 @@ struct PlayerView: View {
         VStack(spacing: 13) {
             HStack(spacing: 6) {
                 if let session = selected {
-                    Image(systemName: session.media.music ? "music.note" : "play.rectangle.fill")
-                    Text(session.media.music ? "YouTube Music" : session.media.isShort ? "YouTube Shorts" : "YouTube")
+                    Image(systemName: session.media.isReel ? "film" : session.media.music ? "music.note" : "play.rectangle.fill")
+                    Text(session.media.sourceName)
                     Text("·").foregroundStyle(.tertiary)
                     Text("Brave")
                     if session.media.isPrivate {
@@ -76,7 +76,7 @@ struct PlayerView: View {
                 Button("Approve in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
             }
             Toggle("Show Artwork & Waveform", isOn: $model.showPlaybackIndicator)
-            Toggle("Show Shorts Arrows in PiP", isOn: $model.showShortsControls)
+            Toggle("Show Shorts & Reels Arrows in PiP", isOn: $model.showShortsControls)
             Button("Hide Menu Bar Icon…") { confirmHide = true }
             Divider()
             Button("Private Window Setup…") { privateSetup = true }
@@ -107,7 +107,7 @@ struct PlayerView: View {
                     if let bytes = session.artwork, let image = NSImage(data: bytes) {
                         Image(nsImage: image).resizable().scaledToFill()
                     } else {
-                        ArtworkFallback(music: session.media.music)
+                        ArtworkFallback(music: session.media.music, reel: session.media.isReel)
                     }
                 }
                 .frame(width: 78, height: 78)
@@ -117,7 +117,7 @@ struct PlayerView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(session.media.title).font(.system(size: 16, weight: .semibold))
                         .lineLimit(2).multilineTextAlignment(.leading)
-                    Text(session.media.artist.isEmpty ? (session.media.music ? "YouTube Music" : "YouTube") : session.media.artist)
+                    Text(session.media.artist.isEmpty ? session.media.sourceName : session.media.artist)
                         .font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "arrow.up.right")
@@ -163,12 +163,12 @@ struct PlayerView: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .frame(width: 36).help("Choose a tab").accessibilityLabel("Choose a tab")
             Spacer()
-            control(media.isShort ? "arrow.up" : "backward.fill", media.isShort ? "Previous Short" : "Previous", 23, .previous, session).disabled(!media.previous)
+            control(media.isVertical ? "arrow.up" : "backward.fill", media.stepLabel(.previous), 23, .previous, session).disabled(!media.previous)
             Spacer()
             control(media.playing ? "pause.fill" : "play.fill", media.playing ? "Pause" : "Play", 32,
                     media.playing ? .pause : .play, session)
             Spacer()
-            control(media.isShort ? "arrow.down" : "forward.fill", media.isShort ? "Next Short" : "Next", 23, .next, session).disabled(!media.next)
+            control(media.isVertical ? "arrow.down" : "forward.fill", media.stepLabel(.next), 23, .next, session).disabled(!media.next)
             Spacer()
             Button {
                 model.send(.loop, session: session, value: media.loop ? 0 : 1)
@@ -200,7 +200,7 @@ struct PlayerView: View {
                 .font(.system(size: 23, weight: .medium)).foregroundStyle(.secondary)
                 .frame(width: 54, height: 54).background(.quaternary, in: Circle())
             Text(title).font(.system(size: 17, weight: .semibold))
-            Text(model.bridgeIssue ?? (linked ? "Play a video in YouTube or YouTube Music in Brave." :
+            Text(model.bridgeIssue ?? (linked ? "Open YouTube, YouTube Music, or Instagram Reels in Brave." :
                 model.braveRunning ? "The extension hasn’t connected. Check that it’s installed and enabled." :
                 "Open Brave to connect to the LionPlay extension."))
                 .font(.system(size: 13)).foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -232,11 +232,13 @@ struct PlayerView: View {
 
 struct ArtworkFallback: View {
     let music: Bool
+    let reel: Bool
     var body: some View {
         ZStack {
-            LinearGradient(colors: [Color(red: 0.29, green: 0.32, blue: 0.48), Color(red: 0.11, green: 0.12, blue: 0.20)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: music ? "music.note" : "play.rectangle.fill")
+            let colors = reel ? [Color.purple, .pink, .orange] :
+                [Color(red: 0.29, green: 0.32, blue: 0.48), Color(red: 0.11, green: 0.12, blue: 0.20)]
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: reel ? "film" : music ? "music.note" : "play.rectangle.fill")
                 .font(.system(size: 30, weight: .medium)).foregroundStyle(.white.opacity(0.84))
         }
     }

@@ -1,6 +1,7 @@
 (() => {
   "use strict";
 
+  if (!["www.youtube.com", "music.youtube.com", "m.youtube.com"].includes(location.hostname)) return;
   // Installation may overlap document_idle on a recently opened player.
   if (globalThis.lionPlayAttached?.() || globalThis.betterNowPlayingAttached?.()) return;
   globalThis.lionPlayAttached = () => !!chrome.runtime?.id;

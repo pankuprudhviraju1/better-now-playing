@@ -1,9 +1,10 @@
 LionPlay for macOS
 Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
 
-Upgrading from LionPlay 1.2.0?
+Upgrading LionPlay?
 Quit LionPlay, replace it in Applications and open the new copy.
-The existing 1.2.0 Brave extension works unchanged. No reload is needed.
+Click Reload on LionPlay in brave://extensions/ and check for version 1.4.0.
+Review access to www.instagram.com and enable LionPlay if prompted.
 
 Upgrading from BetterNowPlaying?
 Quit the old app and move it out of Applications. Keep the extension
@@ -24,7 +25,7 @@ reuse the existing extension folder, shortcuts and private access choice.
    For a new installation, you can also enter this path directly.
    ~/Library/Application Support/LionPlay/Extension
 
-   Skip this step if the LionPlay 1.2.0 extension is already installed.
+   Skip this step if the LionPlay extension is already installed.
 
 4. Play a video on YouTube. Click the artwork and bars in the menu bar
    to see the controls. Click Repeat to loop, or the artwork in the
@@ -36,9 +37,16 @@ lion icon, turn off … → Show Artwork & Waveform.
 
 YouTube Shorts
 Open a Short in Brave’s Picture in Picture. Press ↑ for the previous Short
-or ↓ for the next one. Use … → Show Shorts Arrows in PiP to hide them.
+or ↓ for the next one. Use … → Show Shorts & Reels Arrows in PiP to hide them.
 If the video position is unavailable, look at the right edge of the screen.
 Optional keys can be set at brave://extensions/shortcuts.
+
+Instagram Reels (beta)
+Play a Reel at https://www.instagram.com/reels/ and click PiP near the
+top left of the video. Leave the tab open. Use ↓ for next and ↑ for
+previous. Move the pointer over the floating video to play, pause or
+mute. A standalone Reel may have no navigation. Refresh the Reels tab
+if the PiP button is missing after an update.
 
 Optional private playback
 In brave://extensions/ open LionPlay → Details → Allow in Private.

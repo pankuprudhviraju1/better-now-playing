@@ -12,12 +12,12 @@ func check(_ value: Bool, _ name: String) {
 func event(_ raw: String) throws -> Event {
     try JSONDecoder().decode(Event.self, from: Data(raw.utf8))
 }
-func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double, incognito: Bool? = nil, shorts: Bool? = nil, pip: Bool? = nil) throws -> Event {
+func update(_ id: String, _ tab: Int, _ active: Bool, _ time: Double, incognito: Bool? = nil, shorts: Bool? = nil, reel: Bool = false, pip: Bool? = nil) throws -> Event {
     let privacy = incognito.map { "\"incognito\":\($0)," } ?? ""
     let short = shorts.map { "\"shorts\":\($0)," } ?? ""
     let floating = pip.map { "\"inPiP\":\($0)," } ?? ""
     return try event("""
-    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,\(privacy)\(short)\(floating)
+    {"v":1,"kind":"update","media":{"id":"\(id)","tabId":\(tab),"windowId":12,"music":false,"reel":\(reel),\(privacy)\(short)\(floating)
     "title":"A 🎬","artist":"Test","playing":\(active),"advancing":true,"duration":30,"position":10,
     "loop":false,"previous":false,"next":true,"rate":1.5,"activity":\(time)}}
     """)
@@ -70,6 +70,12 @@ check(library.floatingShort == nil, "ambiguous PiP sources cannot receive arrow 
 library.disconnect(other)
 library.apply(try update("new", 12, false, 6, incognito: true, shorts: true, pip: true), peer: peer)
 check(library.floatingShort?.media.id == "new", "paused private Short is still navigable after a track change")
+library.apply(try update("reel", 13, true, 7, reel: true, pip: true), peer: peer)
+check(library.floatingShort == nil, "simultaneous Shorts and Reels suppress ambiguous commands")
+library.apply(try update("new", 12, false, 8, shorts: true, pip: false), peer: peer)
+check(library.floatingShort?.media.isReel == true && library.floatingShort?.media.isShort == false &&
+      library.floatingShort?.media.stepLabel(.previous) == "Previous Reel", "only the floating Reel receives navigation")
+check(library.selected?.media.id == "watch", "Reel changes respect the pinned player")
 library.disconnect(peer)
 check(library.floatingShort == nil, "disconnect clears PiP source")
 let encoded = try JSONEncoder().encode(Command(.loop, for: original.media, value: 1))

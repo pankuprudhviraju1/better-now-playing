@@ -48,4 +48,4 @@ if [[ -d "$HOME/Applications/BetterNowPlaying.app" ]]; then
 fi
 echo "For a new Brave profile, enable Developer mode at brave://extensions and load:"
 echo "$support/Extension"
-echo "On updates click Reload on the extension. Refresh a YouTube tab only if it is missing."
+echo "On updates click Reload on the extension. Approve Instagram access if asked. Refresh a player tab only if it is missing."

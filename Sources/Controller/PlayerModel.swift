@@ -118,7 +118,7 @@ final class PlayerModel: ObservableObject {
         server.send(data, peer: session.peer)
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             if self?.pending.removeValue(forKey: command.request) != nil {
-                self?.alert("No response. Reload the YouTube tab in Brave.")
+                self?.alert("No response. Reload the player tab in Brave.")
             }
         }
     }

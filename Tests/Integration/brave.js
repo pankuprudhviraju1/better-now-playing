@@ -137,6 +137,50 @@ function fixture(params, session) {
         down.onclick = () => change(true);
       </script>`;
   }
+  if (params.request.url.startsWith("https://www.instagram.com/")) {
+    const portrait = fs.readFileSync(path.join(qa, "portrait.webm")).toString("base64");
+    html = `<!doctype html><title>Instagram test</title>
+      <style>body{margin:0}main{overflow-y:auto;scroll-snap-type:y mandatory;width:260px;height:400px}
+      article{height:400px;scroll-snap-align:start}video{width:260px;height:400px}</style>
+      <main><article></article><article></article></main>
+      <div role="toolbar" aria-label="Reels navigation controls">
+        <div role="button" aria-label="Navigate to next Reel">↓</div>
+      </div>
+      <script>
+        const feed = document.querySelector("main");
+        const articles = document.querySelectorAll("article");
+        const down = document.querySelector('[aria-label="Navigate to next Reel"]');
+        let presses = 0;
+        down.onclick = () => {
+          presses++;
+          down.hidden = true;
+          feed.scrollBy({top:400,behavior:"instant"});
+        };
+        function load(i) {
+          const v = document.createElement("video");
+          v.muted = true;
+          v.loop = true;
+          v.src = "data:video/webm;base64," + (i ? "${portrait}" : "${clip}");
+          articles[i].append(v);
+          return v;
+        }
+        let index = 0;
+        load(0).play();
+        load(1);
+        feed.onscroll = () => {
+          const next = Math.round(feed.scrollTop / 400);
+          if (index === next) return;
+          const previous = articles[index].querySelector("video");
+          previous.pause();
+          previous.removeAttribute("src");
+          previous.load();
+          previous.remove();
+          index = next;
+          history.replaceState({}, "", "/reels/" + index + "/");
+          if (!articles[index].firstChild) load(index);
+        };
+      </script>`;
+  }
   if (params.request.url.startsWith("https://music.")) {
     html += `<ytmusic-player-bar><span class="title">Music fixture</span>
       <span class="byline"><a>Local artist</a></span>
@@ -208,10 +252,10 @@ async function privatePlayback() {
     return tab.targetId;
   }
 
-  if (process.argv.includes("--shorts")) {
+  if (process.argv.includes("--shorts") || process.argv.includes("--reels")) {
     const privateTarget = await newPrivateTab();
     await switchAccess(true,privateTarget);
-    return shortsPlayback(privateTarget);
+    return process.argv.includes("--reels") ? reelsPlayback(privateTarget) : shortsPlayback(privateTarget);
   }
   const regular = live ? null : await page("Regular");
   if (regular) await until("regular playback before opt-in", s => s.sessions.length === 1 && !s.sessions[0].incognito);
@@ -257,6 +301,15 @@ async function privatePlayback() {
 }
 // Only the initial PiP request uses a gesture. Every navigation is a press on
 // the actual NSButton in the test controller, never a DevTools click on YouTube.
+async function activateOtherApp() {
+  await ask("activate");
+  await wait(500);
+  if (!(await ask()).otherApp) {
+    const finder = spawn("/usr/bin/open",["-a","Finder",path.resolve("dist")]);
+    await once(finder,"exit");
+  }
+}
+
 async function shortsPlayback(existingTarget) {
   const targetId = existingTarget || (await cdp("Target.createTarget", {url:"about:blank"})).targetId;
   const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
@@ -284,6 +337,8 @@ async function shortsPlayback(existingTarget) {
     if (request.exceptionDetails) throw Error(request.exceptionDetails.exception?.description);
     await until("regular PiP never triggers Shorts arrows", s => hidden(s) && s.sessions.some(v => v.pip && !v.shorts));
     await evaluate(normal.sessionId,"document.exitPictureInPicture()");
+    await until("regular PiP closed before switching to Shorts", s => s.sessions.every(v => !v.pip));
+    await wait(650);
     await cdp("Target.activateTarget",{targetId});
   }
   const start = await cdp("Runtime.evaluate", {userGesture:true, awaitPromise:true, expression:`(async()=>{
@@ -303,17 +358,9 @@ async function shortsPlayback(existingTarget) {
   assert.equal(ready.arrows[0].x,ready.arrows[1].x);
   assert.equal(ready.arrows[0].y-ready.arrows[1].y,72);
   await cdp("Target.createTarget",{url:"about:blank"});
-  if (live) {
-    await ask("activate");
-    await wait(500);
-    if (!(await ask()).otherApp) {
-      const finder = spawn("/usr/bin/open",["-a","Finder",path.resolve("dist")]);
-      await once(finder,"exit");
-    }
-    await until("another app is in front of the Shorts tab",async s => s.otherApp && await ev('!document.hasFocus()'));
-  } else {
-    await until("Shorts remain in PiP behind another tab",async s => visible(s) && await ev('!document.hasFocus()'));
-  }
+  await activateOtherApp();
+  await until("another app is in front of the Shorts tab",async s => s.otherApp && visible(s) && await ev('!document.hasFocus()'));
+  await wait(700);
   let navigationWindow = ready.pipWindow;
   if (!live) {
     // A just-closed regular PiP can overlap the first native window snapshot.
@@ -364,10 +411,92 @@ async function shortsPlayback(existingTarget) {
   }
 }
 
+async function reelsPlayback(existingTarget) {
+  assert(!live,"The Reels test uses a local fixture, never a signed-in feed.");
+  const targetId = existingTarget || (await cdp("Target.createTarget", {url:"about:blank"})).targetId;
+  const {sessionId} = await cdp("Target.attachToTarget", {targetId,flatten:true});
+  const ev = expression => evaluate(sessionId,expression);
+  const base = "https://www.instagram.com/";
+  await cdp("Fetch.enable", {patterns:[{urlPattern:base + "*"}]},sessionId);
+  await cdp("Page.navigate", {url:base + "direct/inbox/"},sessionId);
+  const button = 'document.querySelector("#lionplay-reels-pip")';
+  const idle = s => !s.sessions.length && !s.pipWindow && s.arrows.every(a=>!a.visible);
+  await until("Instagram outside Reels has no controls or sessions", async s => idle(s) &&
+    await ev('document.querySelector("video")?.readyState >= 2 && !' + button));
+  await ev('history.pushState({}, "", "/reels/0/")');
+  const reel = s => s.sessions[0];
+  const first = await until("entering feed attaches once to the visible Reel", async s =>
+    s.sessions.length === 1 && reel(s).reel && !reel(s).shorts && !reel(s).pip && reel(s).playing &&
+    await ev('document.querySelectorAll("#lionplay-reels-pip").length === 1'));
+  assert.equal(reel(first).incognito, privateTest);
+  const clickPiP = async () => {
+    const point = await ev('(()=>{const r=' + button + '.getBoundingClientRect();return {x:r.x+12,y:r.y+10}})()');
+    for (const type of ["mousePressed","mouseReleased"]) {
+      await cdp("Input.dispatchMouseEvent", {type,...point,button:"left",clickCount:1},sessionId);
+    }
+  };
+  const visible = s => reel(s)?.pip && s.arrows.every(a=>a.visible && !a.key);
+  await clickPiP();
+  const ready = await until("PiP button opens the native Reel controls", visible);
+  console.log("PiP dimensions",reel(ready).pipWidth,reel(ready).pipHeight);
+  const anchored = await until("Reel arrows attach beside Brave’s PiP window", s => visible(s) && s.pipWindow);
+  assert.deepEqual(anchored.arrows.map(a=>a.enabled),[false,true]);
+  assert.deepEqual(anchored.arrows.map(a=>a.label),["Previous Reel","Next Reel"]);
+  assert.equal(anchored.arrows[0].y - anchored.arrows[1].y,72);
+  await ev('window.originalPiP = documentPictureInPicture.window; window.exits = 0; originalPiP.addEventListener("pagehide",()=>exits++);true');
+  // Target.createTarget opens regular tabs even when the feed is private.
+  // Create the background tab through the disposable extension in that window.
+  const {targetInfos} = await cdp("Target.getTargets");
+  const worker = targetInfos.find(t => t.type === "service_worker" && t.url.includes("fkmmhhpi"));
+  const backgroundPort = (await cdp("Target.attachToTarget",{targetId:worker.targetId,flatten:true})).sessionId;
+  await evaluate(backgroundPort, `chrome.tabs.create({windowId:${reel(first).window}, active:true, url:"about:blank"}).then(()=>true)`);
+  await cdp("Target.detachFromTarget",{sessionId:backgroundPort});
+  await until("the source tab is hidden", async () => await ev("document.hidden"));
+  // macOS may return focus to an existing Brave instance while the
+  // disposable one is running. Use the exact test PID for this check.
+  await wait(800);
+  if ((await ask()).front === browser.pid) await activateOtherApp();
+  // A Space change can renumber the native window. Measure from immediately
+  // before the first click, also checking the original DOM window throughout.
+  const background = await until("Reels in the background", async s =>
+    visible(s) && s.pipWindow && s.front && s.front !== browser.pid && await ev("document.hidden"));
+  console.log("PiP window before navigation",background.pipWindow);
+  const same = s => visible(s) && s.pipWindow === background.pipWindow && reel(s).tab === reel(first).tab;
+  const playing = index => ev(`index === ${index} && !document.hasFocus() && !exits &&
+    documentPictureInPicture.window === originalPiP && originalPiP.document.querySelector("canvas")?.width === (index ? 180 : 320) &&
+    !articles[index].firstChild?.paused && articles[index].firstChild?.currentTime > 0.25`);
+  await ask("arrowDown");
+  const second = await until("down plays the preloaded second Reel in the original PiP", async s =>
+    same(s) && reel(s).id !== reel(first).id && s.arrows[0].enabled && reel(s).playing && await playing(1));
+  assert.equal(second.front,background.front);
+  assert.equal(await ev("presses"),1,"down uses the dedicated Instagram control");
+  assert(!second.arrows[1].enabled);
+  await ask("pause 0");
+  await until("pause targets the visible Reel",s => same(s) && !reel(s).playing);
+  await ask("play 0");
+  await until("play resumes the visible Reel",s => same(s) && reel(s).playing);
+  await wait(600);
+  await ask("arrowUp");
+  const back = await until("up plays a replacement video without losing PiP or stealing focus",async s =>
+    same(s) && reel(s).id !== reel(second).id && reel(s).playing && await playing(0));
+  assert.equal(back.front,background.front);
+  console.log("PASS foreground process unchanged after both Reel presses");
+  await ask("render");
+  await ev("originalPiP.close()");
+  await until("closing Reel PiP removes the arrows", s => !reel(s)?.pip && !s.pipWindow && s.arrows.every(a=>!a.visible));
+  await cdp("Target.activateTarget",{targetId});
+  await clickPiP();
+  await until("reopening PiP restores Reel controls",visible);
+  await ev('history.pushState({}, "", "/")');
+  await until("leaving Reels closes PiP and drops the session", async s => idle(s) &&
+    await ev("!documentPictureInPicture.window && !" + button));
+}
+
 async function run() {
   startApp();
   await startBrowser();
   if (privateTest) return privatePlayback();
+  if (process.argv.includes("--reels")) return reelsPlayback();
   if (process.argv.includes("--shorts")) return shortsPlayback();
   const a = await page(live ? "jNQXAC9IVRw" : "First");
   try {
@@ -458,14 +587,7 @@ async function run() {
   await wait(live ? 2400 : 1300);
   assert.ok(await video(a,"currentTime") < 4 && !await video(a, "paused"));
   console.log("PASS actual loop across end while minimized");
-  if (!(await ask()).otherApp) {
-    await ask("activate");
-    await wait(500);
-    if (!(await ask()).otherApp) {
-      const finder = spawn("/usr/bin/open",["-a","Finder",path.resolve("dist")]);
-      await once(finder,"exit");
-    }
-  }
+  if (!(await ask()).otherApp) await activateOtherApp();
   await until("another app active", s => s.otherApp);
   await ask("focus 0");
   await until("exact restored window and tab in foreground", async s => s.focused && !s.otherApp &&

@@ -3,11 +3,11 @@
 </p>
 <h1 align="center">LionPlay</h1>
 <p align="center">
-  Control YouTube and YouTube Music in Brave from the macOS menu bar.<br>
+  Control YouTube, YouTube Music and Instagram Reels in Brave from the macOS menu bar.<br>
   <a href="https://github.com/pankuprudhviraju1/lionplay/releases/latest/download/LionPlay-macOS-universal.dmg"><strong>Download LionPlay for Mac</strong></a> · <a href="https://github.com/pankuprudhviraju1/lionplay/releases/latest">Release notes and checksum</a>
 </p>
 
-Loop a video, skip between Shorts in Picture in Picture, or click the artwork to return to the exact tab that’s playing. LionPlay finds it even if you moved the tab to another window. Playback controls and metadata stay on your Mac.
+Loop a video, switch Shorts or Reels in Picture in Picture, or click the artwork to return to the exact tab that’s playing. LionPlay finds it even if you moved the tab to another window. Playback controls and metadata stay on your Mac.
 
 ### What the menu bar shows
 
@@ -32,11 +32,11 @@ The universal disk image includes the app, Brave extension and native helper. It
 
 > **First launch** — This build is ad hoc signed and has not been notarized by Apple. macOS may block it. If you have verified the download and trust its source, see [Apple’s guidance on opening an app](https://support.apple.com/en-us/102445) for the per-app **Open Anyway** option in System Settings → Privacy & Security. Leave Gatekeeper enabled. Managed Macs may restrict this option.
 
-**Already running LionPlay 1.2.0?** Quit the app, replace it in the same folder and launch 1.3.0. The Brave extension stays at 1.2.0. Your existing connection and site permissions carry over.
+**Updating LionPlay?** Quit the app, replace it in the same folder and open it. Go to `brave://extensions/`, click **Reload** on LionPlay and confirm version **1.4.0**. Review the new access to `www.instagram.com` and enable the extension if Brave asks. Refresh an existing Reels tab once if needed.
 
 ### Upgrading from BetterNowPlaying
 
-Quit BetterNowPlaying before opening LionPlay. Move the old app out of Applications and keep your existing Brave extension installed. In `brave://extensions/`, click **Reload** on the BetterNowPlaying card. It should now read **LionPlay 1.2.0**. Your shortcuts and **Allow in Private** choice stay with the same extension. Check **Open at Login** if you used it before.
+Quit BetterNowPlaying before opening LionPlay. Move the old app out of Applications and keep your existing Brave extension installed. In `brave://extensions/`, click **Reload** on the BetterNowPlaying card. It should now read **LionPlay 1.4.0**. Your shortcuts and **Allow in Private** choice stay with the same extension. Check **Open at Login** if you used it before.
 
 LionPlay keeps the existing `~/Library/Application Support/BetterNowPlaying/Extension` folder for upgrades. Use **Copy Folder Path** if you need to connect another profile.
 
@@ -57,13 +57,21 @@ LionPlay keeps the existing `~/Library/Application Support/BetterNowPlaying/Exte
 
 In the same Brave profile, open `brave://extensions/` → **LionPlay** → **Details** and turn on **Allow in Private**. Return to your video. If you just updated the app, click **Reload** on the extension card first.
 
-Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube and YouTube Music players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. LionPlay keeps no viewing history.
+Brave keeps this off by default. Its switch also covers Tor windows. While enabled, private YouTube, YouTube Music and Reels players appear alongside regular ones with a **Private** label. Anyone viewing the menu bar popup can see their titles and thumbnails. Closing the player or revoking access removes it from the controller. LionPlay keeps no viewing history.
+
+## Instagram Reels in Picture in Picture (beta)
+
+1. Open the [Reels feed](https://www.instagram.com/reels/) in Brave and start a Reel.
+2. Click **PiP** near the upper-left corner of the video. Keep the Instagram tab open.
+3. Use **↓** for the next Reel and **↑** to go back. Move the pointer over the floating video for play, pause and sound controls. Click the video to toggle playback.
+
+The same floating window follows the visible player as you scroll. A standalone Reel may have no neighbors. Use the full feed to switch videos. Leaving Reels or closing its tab ends PiP. LionPlay uses a generic Reel label and tile in the menu bar. The feature requires Brave’s Document Picture in Picture support. Instagram’s layout, background playback restrictions and login requirements can affect it.
 
 ## YouTube Shorts in Picture in Picture
 
 Play a Short in Brave and open its video in **Picture in Picture** (PiP). Two round buttons appear beside the floating video. **↑** goes to the previous Short and **↓** advances to the next one. You can keep typing in your other app. The arrows move to the left when there is no room on the right, dim when YouTube has no video in that direction and disappear when you leave Shorts PiP. If the browser window position becomes unavailable, look halfway down the right edge of the display. The arrows reattach automatically.
 
-- Turn the floating controls on or off with **… → Show Shorts Arrows in PiP**. The menu bar player also shows up and down arrows for the selected Short.
+- Turn the floating controls on or off with **… → Show Shorts & Reels Arrows in PiP**. The menu bar player also shows up and down arrows for the selected Short or Reel.
 - Optionally assign shortcuts under LionPlay at `brave://extensions/shortcuts`. Choose **Global** if offered to use them outside Brave. No keys are assigned by default.
 
 ## Use the controller
@@ -83,9 +91,9 @@ Open the app again from Spotlight or Applications to restore a hidden icon. If l
 
 ## Scope and privacy
 
-Only top-level HTTPS pages on `www.youtube.com`, `m.youtube.com` and `music.youtube.com` are supported. Private windows require [explicit access](#private-windows-optional). Third-party embeds are excluded. The extension uses native messaging, a reconnect alarm and scripting scoped to the same three sites to attach to already-open pages. It requests no access to browser history, cookies or all websites.
+LionPlay has access to top-level HTTPS pages on `www.youtube.com`, `m.youtube.com`, `music.youtube.com` and `www.instagram.com`. Instagram can open Reels without a page reload, so the extension checks the current path on that host. It handles playback only on Reel routes. The PiP window draws from the existing video. No Instagram captions, usernames, media URLs or frames are sent to the Mac helper. Private windows require [explicit access](#private-windows-optional). Third-party embeds are excluded. The extension uses native messaging, a reconnect alarm and scripting scoped to the same four hosts to attach to already-open pages. It requests no access to browser history, cookies or all websites.
 
-The controller reads media metadata, playback state and a small thumbnail from already decoded pixels. It never requests thumbnail URLs or sends data to a server. A generic tile appears if pixels are unavailable or protected. Metadata is kept in memory. A user gesture in Brave may be necessary before a new video can play. YouTube Music queue repeat and the current HTML media element’s loop setting can be independent.
+For YouTube, the controller reads media metadata, playback state and a small thumbnail from already decoded pixels. It never requests thumbnail URLs or sends data to a server. A generic tile appears if pixels are unavailable or protected. Metadata is kept in memory. A user gesture in Brave may be necessary before a new video can play. YouTube Music queue repeat and the current HTML media element’s loop setting can be independent.
 
 ## Build from source
 
@@ -118,6 +126,8 @@ Scripts/integration.sh --private --live
 Scripts/integration.sh --shorts
 Scripts/integration.sh --shorts --live
 Scripts/integration.sh --shorts --private
+Scripts/integration.sh --reels
+Scripts/integration.sh --reels --private
 ```
 
 The test suite uses Node.js 18+ and Swift. Integration checks additionally use FFmpeg and a graphical Mac with Brave. The live run opens a public YouTube video in a muted, temporary profile. See the [testing guide](Docs/Testing.md) for exact scope, limitations and the manual checklist.

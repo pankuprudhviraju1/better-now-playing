@@ -1,20 +1,24 @@
 {
   "manifest_version": 3,
   "name": "LionPlay",
-  "version": "1.2.0",
-  "description": "Use LionPlay on macOS to loop YouTube videos, switch Shorts in Picture in Picture, and return to the exact Brave tab.",
+  "version": "1.4.0",
+  "description": "Control YouTube and Instagram Reels on macOS. Switch Shorts and Reels in Picture in Picture and return to the right tab.",
   "icons": {"16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png"},
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwdQIC3GOk94ROV7IiKJyFqcFDhj8AppVj8CWSE46pCbfdBaBe24fx4Kvfw62aPRmNo3w4lQ3VOd8fRgrMkFlIkWnM8BTDb6LWIKwd0pEOWcaqPqve/vtdDKaRW9nu80MXrk7OqztzcrNfYhK0zTrwU/dw+UNlcEp5nxFovAojsaU9e+4lmOukD0E4fULRQWt7uPhEZ7rNE4DtalU+3beL4mH6QkmlQevhcACga3+0Qteqm4CVq0oYuOxC0GwafCXrV5o+8sXtjQ6o/ogKY/M92WFxTcZZKkhs494JZmklElaJXxtr5ROqiCL3Hv/smBC5m0D0izZY69ROeqqHXblnQIDAQAB",
   "permissions": ["nativeMessaging", "alarms", "scripting"],
-  "host_permissions": ["https://www.youtube.com/*", "https://music.youtube.com/*", "https://m.youtube.com/*"],
+  "host_permissions": ["https://www.youtube.com/*", "https://music.youtube.com/*", "https://m.youtube.com/*", "https://www.instagram.com/*"],
   "commands": {
-    "previous-short": {"description": "Previous Short in Picture in Picture", "global": true},
-    "next-short": {"description": "Next Short in Picture in Picture", "global": true}
+    "previous-short": {"description": "Previous Short or Reel in Picture in Picture", "global": true},
+    "next-short": {"description": "Next Short or Reel in Picture in Picture", "global": true}
   },
   "background": { "service_worker": "worker.js" },
   "content_scripts": [{
     "matches": ["https://www.youtube.com/*", "https://music.youtube.com/*", "https://m.youtube.com/*"],
     "js": ["player.js"],
+    "run_at": "document_idle"
+  }, {
+    "matches": ["https://www.instagram.com/*"],
+    "js": ["reels.js"],
     "run_at": "document_idle"
   }],
   "incognito": "spanning"

@@ -9,7 +9,7 @@ public struct BraveSetup {
 
     public let app: URL
     public let support: URL
-    public static let extensionFiles = ["player.js", "worker.js", "icon16.png", "icon32.png",
+    public static let extensionFiles = ["player.js", "reels.js", "worker.js", "icon16.png", "icon32.png",
                                         "icon48.png", "icon128.png", "manifest.json"]
 
     // Brave binds an unpacked extension to its installation folder. Reuse a
