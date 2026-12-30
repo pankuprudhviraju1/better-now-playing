@@ -75,6 +75,7 @@ struct PlayerView: View {
             if model.login == .requiresApproval {
                 Button("Approve in System Settings…") { SMAppService.openSystemSettingsLoginItems() }
             }
+            Toggle("Show Artwork & Waveform", isOn: $model.showPlaybackIndicator)
             Toggle("Show Shorts Arrows in PiP", isOn: $model.showShortsControls)
             Button("Hide Menu Bar Icon…") { confirmHide = true }
             Divider()

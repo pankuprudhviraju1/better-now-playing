@@ -10,6 +10,10 @@ HTMLMediaElement ↔ player.js ↔ MV3 service worker ↔ native host ↔ SwiftU
 
 The browser starts one helper per native port. The app owns the menu item, popover and a Unix socket. It can launch before Brave and stay open across browser restarts. No process polls the tab strip, runs an HTTP server or alters the system Now Playing controller.
 
+## Menu bar artwork and playback state
+
+`PlaybackIndicator` follows the selected session, including a pinned tab. A 16 × 16 local sample of the artwork yields a dominant hue weighted by saturation and brightness. Six Core Animation layers pulse during playback. The motion is illustrative and never uses microphone or system audio. Pausing removes the animations. Reduce Motion uses static bars. An empty library restores the compact lion. Private sessions discard artwork at the indicator boundary and use a glasses symbol with a fixed tint.
+
 ## Popup dismissal
 
 The app uses an [AppKit transient popover](https://developer.apple.com/documentation/appkit/nspopover/behavior-swift.enum/transient). AppKit can leave it open during menu interactions. While the popover is visible, `PopoverDismissal` adds [local and global mouse event monitors](https://developer.apple.com/library/archive/documentation/Cocoa/Conceptual/EventOverview/MonitoringEvents/MonitoringEvents.html) for left, right and other mouse buttons. It compares each press with the popup and button in screen coordinates. A left click on the button follows the usual mouse-up toggle. The handler passes local events through and removes both monitors when the popup closes. It never saves clicks or listens for keyboard events.
@@ -27,9 +31,9 @@ The app uses an [AppKit transient popover](https://developer.apple.com/documenta
 
 The content script checks the Shorts route and uses the browser’s PiP video ahead of any preloaded players. It listens for entry, exit and resize events, and reads the availability of YouTube’s up and down buttons. A Short can reuse the same video element while the feed loads new media. The arrows temporarily disable during this transition. Arrow commands carry a `pipOnly` flag so a delayed click cannot advance a player after PiP has closed. Optional unbound Brave commands follow the same checks.
 
-The controller finds a single floating Short independently of the pinned menu selection. Two nonactivating AppKit panels host 56-point buttons separated by 16 points. Each targets the owning tab and document. The controller locates the floating window by Brave process ID, window level and PiP dimensions where available. It uses window bounds without capturing screen pixels or reading window titles. If several candidates cannot be distinguished it hides the arrows.
+The controller finds a single floating Short independently of the pinned menu selection. Two nonactivating AppKit panels host 56-point buttons separated by 16 points. Each targets the owning tab and document. The controller locates the floating window by Brave process ID, window level and PiP dimensions where available. It uses window bounds without capturing screen pixels or reading window titles. If that Short is unique but its window is temporarily missing or ambiguous, the panels stay at their last good location briefly and then move to the screen edge. Matching resumes automatically. Multiple floating Shorts suppress the controls to avoid sending a command to the wrong tab. The panels join other applications’ Spaces without taking focus.
 
-Brave reports PiP size changes but no desktop coordinates. Only while the arrows are enabled for an active PiP Short, the controller checks the matched window’s geometry about every 300 ms, or every 50 ms during a mouse press. It stops on exit, tab closure, disconnection or disabling the setting. The extension never polls the tab strip.
+Brave reports PiP size changes but no desktop coordinates. Only while the arrows are enabled for an active PiP Short, the controller checks the matched window’s geometry about every 300 ms while attached, 600 ms during recovery or 50 ms during a mouse press. It stops on exit, tab closure, disconnection or disabling the setting. The extension never polls the tab strip.
 
 ## Exact tab routing
 

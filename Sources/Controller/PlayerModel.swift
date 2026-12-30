@@ -19,6 +19,10 @@ final class PlayerModel: ObservableObject {
         }
     }
 
+    @Published var showPlaybackIndicator = !UserDefaults.standard.bool(forKey: "compactIcon") {
+        didSet { UserDefaults.standard.set(!showPlaybackIndicator, forKey: "compactIcon") }
+    }
+
     @Published var showShortsControls = !UserDefaults.standard.bool(forKey: "hideShortsControls") {
         didSet { UserDefaults.standard.set(!showShortsControls, forKey: "hideShortsControls") }
     }

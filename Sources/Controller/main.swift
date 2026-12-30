@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let popup = NSPopover()
     private let dismissal = PopoverDismissal()
     private var shorts: ShortsControls?
+    private var indicator: PlaybackIndicator?
     private var item: NSStatusItem!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -37,17 +38,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            let image = NSImage(named: "LionTemplate") ??
-                NSImage(systemSymbolName: "play.circle.fill", accessibilityDescription: "LionPlay")
-            image?.size = NSSize(width: 19, height: 19)
-            image?.accessibilityDescription = "LionPlay"
-            button.setAccessibilityLabel("LionPlay")
-            image?.isTemplate = true
-            button.image = image
             button.target = self
             button.action = #selector(toggle)
-            button.toolTip = "LionPlay"
         }
+        indicator = PlaybackIndicator(item: item, model: model)
         item.isVisible = model.showIcon
         model.changeVisibility = { [weak self] show in
             self?.popup.performClose(nil)

@@ -8,8 +8,19 @@ app.setActivationPolicy(.accessory)
 let testWindow = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 310, height: 80), styleMask: [.titled], backing: .buffered, defer: false)
 testWindow.title = "LionPlay focus test"
 let model = PlayerModel()
+let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+let indicator = PlaybackIndicator(item: status, model: model)
+let redSample = CGContext(data: nil, width: 16, height: 16, bitsPerComponent: 8, bytesPerRow: 64,
+                         space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+redSample.setFillColor(red: 0.74, green: 0.06, blue: 0.04, alpha: 1)
+redSample.fill(CGRect(x: 0, y: 0, width: 16, height: 16))
+let tint = ArtworkColor.accent(redSample.makeImage()!).usingColorSpace(.sRGB)!
+precondition(tint.redComponent > 0.85 && tint.greenComponent < 0.4 && tint.blueComponent < 0.4)
 // Layout must also work on displays above and left of the main screen.
 for screen in [CGRect(x: 0, y: 0, width: 1440, height: 900), CGRect(x: -1600, y: 900, width: 1600, height: 1080)] {
+    let fallback = ShortsLayout.edgeFrames(within: screen)
+    precondition(screen.contains(fallback.up) && screen.contains(fallback.down))
     for edge in [screen.minX, screen.maxX - 240] {
         let video = CGRect(x: edge, y: screen.maxY - 420, width: 240, height: 420)
         let layout = ShortsLayout.frames(beside: video, within: screen)
@@ -43,6 +54,19 @@ func reply(_ input: String) {
     let words = input.split(separator: " ").map(String.init)
     if let first = words.first {
         if first == "quit" { model.stop(); exit(0) }
+        if first == "hideGeometry" { shorts.testWindowMissing = true }
+        if first == "restoreGeometry" { shorts.testWindowMissing = false }
+        if first == "renderStatus", words.count == 2 {
+            indicator.layoutSubtreeIfNeeded()
+            let bitmap = CGContext(data: nil, width: 264, height: 132, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                   bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            bitmap.scaleBy(x: 4, y: 4)
+            bitmap.translateBy(x: 0, y: 16.5 - indicator.bounds.midY)
+            indicator.layer?.render(in: bitmap)
+            let png = NSBitmapImageRep(cgImage: bitmap.makeImage()!).representation(using: .png, properties: [:])
+            try? png?.write(to: folder.appendingPathComponent("indicator-" + words[1] + ".png"))
+        }
         if first == "render" { snapshot("popup") }
         if first == "arrowUp" || first == "arrowDown" {
             let panel = shorts.testPanels[first == "arrowUp" ? 0 : 1]
@@ -87,7 +111,9 @@ func reply(_ input: String) {
         ["visible": panel.isVisible, "enabled": (panel.contentView as? NSButton)?.isEnabled == true,
          "x": panel.frame.minX, "y": panel.frame.minY, "key": panel.canBecomeKey]
     }
-    let result: [String: Any] = ["arrows": panels, "pipWindow": shorts.testWindowID ?? 0, "focused": focusConfirmed, "connected": !model.peers.isEmpty, "sessions": sessions,
+    let edge = ShortsLayout.edgeFrames(within: NSScreen.main!.visibleFrame.insetBy(dx: 4, dy: 4))
+    let atEdge = shorts.testPanels[0].frame == edge.up && shorts.testPanels[1].frame == edge.down
+    let result: [String: Any] = ["atEdge": atEdge, "indicator": indicator.testState, "arrows": panels, "pipWindow": shorts.testWindowID ?? 0, "focused": focusConfirmed, "connected": !model.peers.isEmpty, "sessions": sessions,
         "error": model.bridgeIssue ?? model.notice ?? "", "active": app.isActive,
         "front": NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0,
         "otherApp": NSWorkspace.shared.frontmostApplication.map { $0.bundleIdentifier != "com.brave.Browser" } ?? false]

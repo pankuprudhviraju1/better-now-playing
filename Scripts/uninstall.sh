@@ -16,5 +16,6 @@ rm -rf "$support/Extension"
 rm "$support/.installed"
 rmdir "$support" 2>/dev/null || true
 defaults delete org.betternowplaying.app hideIcon 2>/dev/null || true
+defaults delete org.betternowplaying.app compactIcon 2>/dev/null || true
 defaults delete org.betternowplaying.app hideShortsControls 2>/dev/null || true
 echo "Removed LionPlay. Remove its extension from brave://extensions if still listed."

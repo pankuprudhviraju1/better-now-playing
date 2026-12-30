@@ -73,8 +73,8 @@ private final class ArrowPanel: NSPanel {
         backgroundColor = .clear
         hasShadow = true
         hidesOnDeactivate = false
-        level = .floating
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
+        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 1)
+        collectionBehavior = [.canJoinAllApplications, .canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .stationary]
         animationBehavior = .none
         contentView = arrow
         isReleasedWhenClosed = false
@@ -85,6 +85,13 @@ private final class ArrowPanel: NSPanel {
 
 /// Coordinates are AppKit points on the desktop, including negative display origins.
 enum ShortsLayout {
+    // The browser can confirm the active PiP document before macOS supplies its
+    // window. Keep the buttons reachable without guessing a different window.
+    static func edgeFrames(within screen: CGRect) -> (up: CGRect, down: CGRect) {
+        let anchor = CGRect(x: screen.maxX - 8, y: screen.midY, width: 0, height: 0)
+        return frames(beside: anchor, within: screen)
+    }
+
     static func frames(beside video: CGRect, within screen: CGRect) -> (up: CGRect, down: CGRect) {
         let gap: CGFloat = 12, diameter: CGFloat = 56, step: CGFloat = 72
         let right = video.maxX + gap, left = video.minX - gap - diameter
@@ -104,6 +111,9 @@ final class ShortsControls {
     private var timer: Timer?
     private var source: Session?
     private var windowID: CGWindowID?
+    private var lastFrame: CGRect?
+    private var lastMatch: TimeInterval = 0
+    private var spaceChange: AnyCancellable?
     private var lastStep: TimeInterval = -.infinity
 
     init(model: PlayerModel) {
@@ -112,6 +122,13 @@ final class ShortsControls {
             panel.arrow.target = self
             panel.arrow.action = #selector(step(_:))
         }
+        spaceChange = NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self, self.source != nil else { return }
+                self.windowID = nil
+                self.position(raise: true)
+            }
         subscription = model.$library.combineLatest(model.$showShortsControls).sink { [weak self] library, enabled in
             self?.update(enabled ? library.floatingShort : nil)
         }
@@ -131,6 +148,7 @@ final class ShortsControls {
             if source != nil {
                 source = nil
                 windowID = nil
+                lastFrame = nil
                 timer?.invalidate()
                 timer = nil
                 hide()
@@ -139,7 +157,7 @@ final class ShortsControls {
         }
         let moved = source?.peer != session.peer || source?.media.tabId != session.media.tabId
         source = session
-        if moved { windowID = nil }
+        if moved { windowID = nil; lastFrame = nil }
         up.arrow.isEnabled = session.media.previous
         down.arrow.isEnabled = session.media.next
         if moved || timer == nil { position() }
@@ -151,58 +169,81 @@ final class ShortsControls {
 
     // PiP reports resize events but no position changes. Once located, check
     // only that window's geometry. No screen pixels, window titles or AX access.
-    private func position() {
+    private func position(raise: Bool = false) {
         timer?.invalidate()
         guard let session = source else { return }
         defer {
-            let interval = NSEvent.pressedMouseButtons & 1 != 0 ? 0.05 : 0.3
+            let dragging = NSEvent.pressedMouseButtons & 1 != 0
+            let interval = dragging ? 0.05 : (windowID == nil ? 0.6 : 0.3)
             let next = Timer(timeInterval: interval, repeats: false) { [weak self] _ in self?.position() }
             next.tolerance = interval / 5
             timer = next
             RunLoop.main.add(next, forMode: .common)
         }
-        guard let pid = model.browserPID(for: session.peer),
-              let frame = findWindow(pid: pid, media: session.media),
-              let screen = NSScreen.screens.max(by: {
-                  area($0.frame.intersection(frame)) < area($1.frame.intersection(frame))
-              }), screen.frame.intersects(frame) else { hide(); return }
-        let layout = ShortsLayout.frames(beside: frame, within: screen.visibleFrame.insetBy(dx: 4, dy: 4))
+        let now = ProcessInfo.processInfo.systemUptime
+        let match = model.browserPID(for: session.peer).flatMap { findWindow(pid: $0, media: session.media) }
+        if let match {
+            lastMatch = now
+            lastFrame = match
+        }
+        // Ignore a transient miss while Brave is resizing, changing Spaces or
+        // replacing the player. Keep looking and reattach as soon as possible.
+        let screens = NSScreen.screens
+        let layout: (up: CGRect, down: CGRect)
+        if let frame = lastFrame, now - lastMatch < 0.85,
+           let screen = screens.max(by: {
+               area($0.frame.intersection(frame)) < area($1.frame.intersection(frame))
+           }), screen.frame.intersects(frame) {
+            layout = ShortsLayout.frames(beside: frame, within: screen.visibleFrame.insetBy(dx: 4, dy: 4))
+        } else if let screen = NSScreen.main ?? screens.first {
+            layout = ShortsLayout.edgeFrames(within: screen.visibleFrame.insetBy(dx: 4, dy: 4))
+        } else { hide(); return }
+
         for (panel, rect) in [(up, layout.up), (down, layout.down)] {
             if panel.frame != rect { panel.setFrame(rect, display: true) }
-            if !panel.isVisible { panel.orderFrontRegardless() }
+            if raise || !panel.isVisible || !panel.isOnActiveSpace { panel.orderFrontRegardless() }
         }
     }
 
     private func area(_ rect: CGRect) -> CGFloat { rect.isNull ? 0 : rect.width * rect.height }
 
     private func findWindow(pid: pid_t, media: Media) -> CGRect? {
+        #if LIONPLAY_INTEGRATION
+        if testWindowMissing { windowID = nil; return nil }
+        #endif
         let options: CGWindowListOption = windowID == nil ? [.optionOnScreenOnly, .excludeDesktopElements] : .optionIncludingWindow
         let windows = CGWindowListCopyWindowInfo(options, windowID ?? kCGNullWindowID) as? [[String: Any]] ?? []
         let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let width = CGFloat(media.pipWidth ?? 0), height = CGFloat(media.pipHeight ?? 0)
         var candidates: [(CGWindowID, CGRect)] = []
         for entry in windows {
             guard entry[kCGWindowOwnerPID as String] as? pid_t == pid,
-                  entry[kCGWindowLayer as String] as? Int == NSWindow.Level.floating.rawValue,
+                  let layer = entry[kCGWindowLayer as String] as? Int,
+                  layer > NSWindow.Level.normal.rawValue, layer < NSWindow.Level.mainMenu.rawValue,
                   entry[kCGWindowIsOnscreen as String] as? Bool == true,
                   let number = entry[kCGWindowNumber as String] as? CGWindowID,
                   let bounds = entry[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds),
                   rect.width >= 80, rect.height >= 60 else { continue }
+            let matchesSize = abs(rect.width - width) <= 3 && abs(rect.height - height) <= 3
+            // Other Brave popups can float too. A nonstandard level is trusted
+            // only with a size match, or for an already identified PiP window.
+            guard layer == NSWindow.Level.floating.rawValue || matchesSize || number == windowID else { continue }
             let frame = CGRect(x: rect.minX, y: top - rect.maxY, width: rect.width, height: rect.height)
             if number == windowID { return frame }
             candidates.append((number, frame))
         }
         windowID = nil
-        let width = CGFloat(media.pipWidth ?? 0), height = CGFloat(media.pipHeight ?? 0)
         let matching = candidates.filter { abs($0.1.width - width) <= 3 && abs($0.1.height - height) <= 3 }
         // A script attached after PiP opened has no initial resize event.
-        let possible = matching.isEmpty ? candidates : matching
+        let possible = width > 0 && height > 0 ? matching : candidates
         guard possible.count == 1 else { return nil }
         windowID = possible[0].0
         return possible[0].1
     }
 
     #if LIONPLAY_INTEGRATION
+    var testWindowMissing = false
     var testPanels: [NSPanel] { [up, down] }
     var testWindowID: CGWindowID? { windowID }
     #endif

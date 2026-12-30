@@ -23,7 +23,9 @@ for target in "$app/Contents/MacOS/LionPlay" "$app/Contents/Helpers/LionPlayHost
     xcrun lipo "$target" -verify_arch x86_64
 done
 [[ -s "$app/Contents/Resources/AppIcon.icns" && -s "$app/Contents/Resources/LionTemplate.png" ]]
-[[ "$version" == "$(plutil -extract version raw Extension/manifest.json)" ]]
+# The Mac build and Brave extension have independent release numbers.
+[[ "$(plutil -extract manifest_version raw Extension/manifest.json)" == 3 ]]
+[[ -n "$(plutil -extract version raw Extension/manifest.json)" ]]
 for file in player.js worker.js manifest.json icon16.png icon32.png icon48.png icon128.png; do
     cmp "Extension/$file" "$app/Contents/Resources/Extension/$file"
 done

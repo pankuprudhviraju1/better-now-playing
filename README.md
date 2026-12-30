@@ -9,6 +9,19 @@
 
 Loop a video, skip between Shorts in Picture in Picture, or click the artwork to return to the exact tab that’s playing. LionPlay finds it even if you moved the tab to another window. Playback controls and metadata stay on your Mac.
 
+### What the menu bar shows
+
+<img src="Docs/Playback.png" width="276" alt="LionPlay while playing on the left, with animated bars, and while paused on the right, with six dots">
+
+| State | LionPlay |
+| --- | --- |
+| Playing | Thumbnail and six animated bars tinted from the artwork |
+| Paused | Same thumbnail with six still dots |
+| Private | Glasses instead of a thumbnail, with the same bars or dots |
+| No player | Compact lion icon |
+
+Click the indicator to open the player. To keep the lion icon at all times, turn off **… → Show Artwork & Waveform**. The bars indicate playback without listening to your audio. **Reduce Motion** keeps the bars still.
+
 ## Install on macOS
 
 The universal disk image includes the app, Brave extension and native helper. It targets macOS 13 or later on Apple silicon and Intel. You need Brave Browser. No Terminal, Xcode or source build is required.
@@ -18,6 +31,8 @@ The universal disk image includes the app, Brave extension and native helper. It
 3. Follow the one-time Brave setup below.
 
 > **First launch** — This build is ad hoc signed and has not been notarized by Apple. macOS may block it. If you have verified the download and trust its source, see [Apple’s guidance on opening an app](https://support.apple.com/en-us/102445) for the per-app **Open Anyway** option in System Settings → Privacy & Security. Leave Gatekeeper enabled. Managed Macs may restrict this option.
+
+**Already running LionPlay 1.2.0?** Quit the app, replace it in the same folder and launch 1.3.0. The Brave extension stays at 1.2.0. Your existing connection and site permissions carry over.
 
 ### Upgrading from BetterNowPlaying
 
@@ -36,7 +51,7 @@ LionPlay keeps the existing `~/Library/Application Support/BetterNowPlaying/Exte
    ```
 
 4. Confirm that **LionPlay** is enabled. The extension ID is `fkmmhhpihfmebddgpgfgkjbnjmnolchg`. Repeat the browser step for each additional regular profile.
-5. Start a video in Brave. Click the menu bar lion icon to control it. If a tab was still loading during installation, refresh that tab once.
+5. Start a video in Brave. Click the thumbnail and bars in the menu bar to control it. If a tab was still loading during installation, refresh that tab once.
 
 ### Private windows (optional)
 
@@ -46,14 +61,14 @@ Brave keeps this off by default. Its switch also covers Tor windows. While enabl
 
 ## YouTube Shorts in Picture in Picture
 
-Play a Short in Brave and open its video in **Picture in Picture** (PiP). Two round buttons appear beside the floating video. **↑** goes to the previous Short and **↓** advances to the next one. You can keep typing in your other app. The arrows move to the left when there is no room on the right, dim when YouTube has no video in that direction and disappear when you leave Shorts PiP.
+Play a Short in Brave and open its video in **Picture in Picture** (PiP). Two round buttons appear beside the floating video. **↑** goes to the previous Short and **↓** advances to the next one. You can keep typing in your other app. The arrows move to the left when there is no room on the right, dim when YouTube has no video in that direction and disappear when you leave Shorts PiP. If the browser window position becomes unavailable, look halfway down the right edge of the display. The arrows reattach automatically.
 
 - Turn the floating controls on or off with **… → Show Shorts Arrows in PiP**. The menu bar player also shows up and down arrows for the selected Short.
 - Optionally assign shortcuts under LionPlay at `brave://extensions/shortcuts`. Choose **Global** if offered to use them outside Brave. No keys are assigned by default.
 
 ## Use the controller
 
-Click the lion icon to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
+Click the playback indicator or lion icon to open or close the popup. You can also dismiss it by clicking anywhere outside it, including the empty space in the menu bar.
 
 | Control | What happens |
 | --- | --- |
@@ -109,7 +124,7 @@ The test suite uses Node.js 18+ and Swift. Integration checks additionally use F
 
 ## Update or uninstall
 
-**Update a downloaded app** by quitting LionPlay, replacing the existing app in the same Applications folder and launching it again. Click Reload on the extension at `brave://extensions/` after an update. Keep just one installed copy.
+**Update a downloaded app** by quitting LionPlay, replacing the existing app in the same Applications folder and launching it again. Reload the extension at `brave://extensions/` when its version changes. Keep just one installed copy.
 
 **Uninstall a downloaded app** by turning off **Open at Login**, quitting LionPlay and removing the extension in each Brave profile. Move LionPlay from Applications to the Trash. Use Shift–Command–G in Finder to remove these two per-user items if present.
 

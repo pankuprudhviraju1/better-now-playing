@@ -1,6 +1,10 @@
 LionPlay for macOS
 Apple silicon and Intel  •  macOS 13 or later  •  Brave Browser
 
+Upgrading from LionPlay 1.2.0?
+Quit LionPlay, replace it in Applications and open the new copy.
+The existing 1.2.0 Brave extension works unchanged. No reload is needed.
+
 Upgrading from BetterNowPlaying?
 Quit the old app and move it out of Applications. Keep the extension
 installed. After opening LionPlay, click Reload on the BetterNowPlaying
@@ -20,16 +24,21 @@ reuse the existing extension folder, shortcuts and private access choice.
    For a new installation, you can also enter this path directly.
    ~/Library/Application Support/LionPlay/Extension
 
-   If the extension is already installed, click its Reload button instead.
+   Skip this step if the LionPlay 1.2.0 extension is already installed.
 
-4. Play a video on YouTube. Click the menu bar lion icon to see the
-   controls. Click Repeat to loop, or the artwork to return to the tab.
+4. Play a video on YouTube. Click the artwork and bars in the menu bar
+   to see the controls. Click Repeat to loop, or the artwork in the
+   popup to return to the tab.
+
+The bars move during playback and become six dots when paused.
+Private tabs show glasses in place of the thumbnail. To keep the
+lion icon, turn off … → Show Artwork & Waveform.
 
 YouTube Shorts
 Open a Short in Brave’s Picture in Picture. Press ↑ for the previous Short
 or ↓ for the next one. Use … → Show Shorts Arrows in PiP to hide them.
-After an update, reload LionPlay at brave://extensions/ to load
-the new extension. Optional keys can be set at brave://extensions/shortcuts.
+If the video position is unavailable, look at the right edge of the screen.
+Optional keys can be set at brave://extensions/shortcuts.
 
 Optional private playback
 In brave://extensions/ open LionPlay → Details → Allow in Private.

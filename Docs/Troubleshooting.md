@@ -12,6 +12,8 @@ Quit the old app and open LionPlay. On `brave://extensions/`, enable **Developer
 
 ## The lion icon is missing
 
+With a player open, look for the dark capsule with artwork and six bars or dots. Click it and turn off **… → Show Artwork & Waveform** to keep the compact lion. Apple’s **Live Activities → Now Playing** setting is separate. In **System Settings → Menu Bar → Menu Bar Controls**, check that **LionPlay** is enabled.
+
 Open LionPlay from Applications or Spotlight. The source installer uses `~/Applications`. The app lives in the menu bar, so it has no Dock window. Opening a running copy again restores an icon hidden in the app’s settings. If the menu bar is crowded, make room beside the camera housing or check the macOS menu bar settings.
 
 ## The popup says “Brave is offline” or “Connect Brave”
@@ -47,7 +49,9 @@ To stop showing private players, turn off **Allow in Private**. LionPlay does no
 
 ## Shorts arrows are missing
 
-Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.2.0 or newer at `brave://extensions/`. After replacing the app, launch it and reload the extension. In a private window, also check **Allow in Private**.
+Start a video at `www.youtube.com/shorts/…` in Brave’s **Picture in Picture** window. The arrows only appear for a Short in video PiP. Check **… → Show Shorts Arrows in PiP** and extension version 1.2.0 or newer at `brave://extensions/`. LionPlay 1.3.0 uses the existing 1.2.0 extension. In a private window, also check **Allow in Private**.
+
+If macOS stops reporting the PiP window position, look for the two buttons halfway down the right edge of the display. They reattach when LionPlay locates the window.
 
 A dim arrow indicates YouTube has no available action in that direction. For instance, the first Short can have no previous video. Close competing PiP windows if the controller cannot identify the source. If the browser or site changes its player implementation, check the menu bar player and re-enter video PiP. Shortcuts are optional and require manual assignment at `brave://extensions/shortcuts`.
 

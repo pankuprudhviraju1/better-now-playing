@@ -265,11 +265,16 @@ async function shortsPlayback(existingTarget) {
   if (!live) await cdp("Fetch.enable", {patterns:[{urlPattern:base + "*"}]},sessionId);
   const initial = live ? "QazQbr7aFWo" : "one";
   await cdp("Page.navigate", {url:base + "shorts/" + initial},sessionId);
-  const visible = s => s.pipWindow && s.arrows.every(a => a.visible && !a.key);
+  const buttonsVisible = s => s.arrows.length === 2 && s.arrows.every(a => a.visible && !a.key);
+  const visible = s => s.pipWindow && buttonsVisible(s);
   const hidden = s => !s.pipWindow && s.arrows.every(a => !a.visible);
   const short = s => s.sessions.find(v => v.shorts);
   await until("Shorts detected without an overlay before PiP",s => short(s)?.duration > 0 && hidden(s),25000);
   assert.equal(short(await ask()).incognito,privateTest);
+  if (privateTest) {
+    await until("private artwork stays out of the status bar", s => short(s)?.art &&
+      s.indicator.visible && !s.indicator.hasImage);
+  }
   const first = await ev("location.pathname");
   if (!live) {
     const normal = await page("Regular");
@@ -309,9 +314,31 @@ async function shortsPlayback(existingTarget) {
   } else {
     await until("Shorts remain in PiP behind another tab",async s => visible(s) && await ev('!document.hasFocus()'));
   }
+  let navigationWindow = ready.pipWindow;
+  if (!live) {
+    // A just-closed regular PiP can overlap the first native window snapshot.
+    // Verify the browser document and actual video across forced window loss.
+    const before = await ask();
+    const background = before.front;
+    await ask("hideGeometry");
+    await until("missing geometry keeps both buttons available", s => buttonsVisible(s) && !s.pipWindow);
+    const fallback = await until("arrows use the edge when the window stays missing", s => s.atEdge && !s.pipWindow);
+    assert.ok(buttonsVisible(fallback) && !fallback.pipWindow && fallback.arrows[1].enabled);
+    assert.equal(fallback.arrows[0].y - fallback.arrows[1].y,72);
+    assert.equal(fallback.front, background);
+    assert.ok(await ev("document.pictureInPictureElement === testVideo && exits === 0"));
+    await ask("restoreGeometry");
+    const recovered = await until("arrows reattach to the same Shorts session", s =>
+      visible(s) && !s.atEdge && short(s)?.id === short(ready).id && short(s)?.pip);
+    assert.ok(await ev("document.pictureInPictureElement === testVideo && exits === 0"));
+    assert.equal(recovered.front, background);
+    console.log("PiP window IDs at entry, before simulated loss, after recovery:",
+      ready.pipWindow, before.pipWindow, recovered.pipWindow);
+    navigationWindow = recovered.pipWindow;
+  }
   const front = (await ask()).front;
   const playing = () => ev('document.pictureInPictureElement === testVideo && exits === 0 && !testVideo.paused && testVideo.currentTime > 0.2');
-  const remainsOpen = s => visible(s) && s.pipWindow === ready.pipWindow && short(s)?.pip && short(s).tab === short(ready).tab;
+  const remainsOpen = s => visible(s) && s.pipWindow === navigationWindow && short(s)?.pip && short(s).tab === short(ready).tab;
   await ask("arrowDown");
   const second = await until("down advances playback in the same PiP window",async s =>
     remainsOpen(s) && short(s).id !== short(ready).id && s.arrows[0].enabled &&
@@ -373,6 +400,9 @@ async function run() {
   await until("element loop enabled", async s => s.sessions[0]?.loop && await video(a, "loop"));
   await ask("pause 0");
   await until("pause", async s => !s.sessions[0]?.playing && await video(a, "paused"));
+  await until("paused status has six still dots", s => s.indicator.visible && !s.indicator.playing &&
+    !s.indicator.animated && s.indicator.bars.length === 6 && s.indicator.bars.every(h => h < 2));
+  await ask("renderStatus paused");
   await ask("seek 0 4");
   await until("seek forward", s => Math.abs(s.sessions[0].position - 4) < 0.1);
   await ask("seek 0 1");
@@ -380,6 +410,10 @@ async function run() {
   await ask("play 0");
   await until("play", async s => s.sessions[0]?.playing && !await video(a,"paused"));
   await until("local thumbnail", s => s.sessions[0]?.art);
+  await until("menu artwork and playing waveform", s => s.indicator.visible && s.indicator.hasImage &&
+    s.indicator.width >= 60 && s.indicator.playing && s.indicator.bars.some(h => h > 8) &&
+    s.indicator.animated === !s.indicator.reducedMotion);
+  await ask("renderStatus playing");
   await ask("render");
   for (const appearance of ["light","dark"]) {
     assert.ok(fs.statSync(path.join(qa, "popup-" + appearance + ".png")).size > 1024);
